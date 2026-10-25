@@ -1,0 +1,153 @@
+@page "/animals/new"
+@page "/animals/{Id:int}/edit"
+@attribute [Authorize]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject HerdService Herd
+@inject NavigationManager Nav
+
+<PageTitle>@(IsNew ? "Add animal" : "Edit animal")</PageTitle>
+
+<h1>@(IsNew ? "Add animal" : $"Edit {animal?.TagNumber}")</h1>
+
+@if (animal is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <EditForm Model="animal" OnValidSubmit="SaveAsync" FormName="animal-edit" class="col-lg-8">
+        <DataAnnotationsValidator />
+        @if (error is not null)
+        {
+            <div class="alert alert-danger">@error</div>
+        }
+
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <label class="form-label">Tag number</label>
+                <InputText class="form-control" @bind-Value="animal.TagNumber" />
+                <ValidationMessage For="() => animal.TagNumber" />
+            </div>
+            <div class="col-sm-6">
+                <label class="form-label">Name (optional)</label>
+                <InputText class="form-control" @bind-Value="animal.Name" />
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label">Sex / class</label>
+                <InputSelect class="form-select" @bind-Value="animal.Sex">
+                    @foreach (var s in Enum.GetValues<AnimalSex>())
+                    {
+                        <option value="@s">@s</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label">Breed</label>
+                <InputText class="form-control" @bind-Value="animal.Breed" />
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label">Birth date</label>
+                <InputDate class="form-control" @bind-Value="animal.BirthDate" />
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label">Status</label>
+                <InputSelect class="form-select" @bind-Value="animal.Status">
+                    @foreach (var s in Enum.GetValues<AnimalStatus>())
+                    {
+                        <option value="@s">@s</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label">Dam</label>
+                <InputSelect class="form-select" @bind-Value="animal.DamId">
+                    <option value="">Unknown</option>
+                    @foreach (var a in others.Where(a => a.Sex is AnimalSex.Cow or AnimalSex.Heifer))
+                    {
+                        <option value="@a.Id">@a.DisplayName</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label">Sire</label>
+                <InputSelect class="form-select" @bind-Value="animal.SireId">
+                    <option value="">Unknown</option>
+                    @foreach (var a in others.Where(a => a.Sex == AnimalSex.Bull))
+                    {
+                        <option value="@a.Id">@a.DisplayName</option>
+                    }
+                </InputSelect>
+            </div>
+            @if (IsNew)
+            {
+                <div class="col-sm-6">
+                    <label class="form-label">Starting paddock</label>
+                    <InputSelect class="form-select" @bind-Value="startingPaddockId">
+                        <option value="">None</option>
+                        @foreach (var p in paddocks)
+                        {
+                            <option value="@p.Id">@p.Name</option>
+                        }
+                    </InputSelect>
+                </div>
+            }
+            <div class="col-12">
+                <label class="form-label">Notes</label>
+                <InputTextArea class="form-control" rows="3" @bind-Value="animal.Notes" />
+            </div>
+        </div>
+
+        <div class="mt-3">
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-link" href="@(IsNew ? "animals" : $"animals/{Id}")">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool IsNew => Id is null;
+    private Animal? animal;
+    private List<Animal> others = [];
+    private List<Paddock> paddocks = [];
+    private int? startingPaddockId;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        animal = IsNew ? new Animal() : await db.Animals.FindAsync(Id);
+        if (animal is null)
+        {
+            Nav.NavigateTo("animals");
+            return;
+        }
+        others = await db.Animals.Where(a => a.Id != animal.Id).OrderBy(a => a.TagNumber).ToListAsync();
+        paddocks = await db.Paddocks.OrderBy(p => p.Name).ToListAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        animal!.TagNumber = animal.TagNumber.Trim();
+
+        if (await db.Animals.AnyAsync(a => a.TagNumber == animal.TagNumber && a.Id != animal.Id))
+        {
+            error = $"Tag {animal.TagNumber} is already in use.";
+            return;
+        }
+
+        // Paddock changes go through HerdService so they are logged as movements.
+        if (IsNew) db.Animals.Add(animal);
+        else db.Animals.Update(animal);
+        await db.SaveChangesAsync();
+
+        if (IsNew && startingPaddockId is not null)
+        {
+            await Herd.MoveAsync([animal.Id], startingPaddockId, DateOnly.FromDateTime(DateTime.Today), "Added to herd");
+        }
+
+        Nav.NavigateTo($"animals/{animal.Id}");
+    }
+}

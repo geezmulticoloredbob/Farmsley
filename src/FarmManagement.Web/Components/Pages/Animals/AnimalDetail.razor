@@ -1,0 +1,152 @@
+@page "/animals/{Id:int}"
+@attribute [Authorize]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject HerdService Herd
+
+<PageTitle>@animal?.TagNumber</PageTitle>
+
+@if (animal is null)
+{
+    <p><em>@(notFound ? "Animal not found." : "Loading...")</em></p>
+}
+else
+{
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h1 class="mb-0">@animal.DisplayName</h1>
+        <div>
+            <a class="btn btn-outline-secondary" href="animals/@animal.Id/edit">Edit</a>
+            <a class="btn btn-primary" href="health/new?animalId=@animal.Id">Add health record</a>
+        </div>
+    </div>
+
+    @if (withholdingUntil is not null)
+    {
+        <div class="alert alert-danger">In withholding until <strong>@withholdingUntil.Value.ToString("d MMM yyyy")</strong> — do not send to slaughter.</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <dl class="row">
+                <dt class="col-5">Status</dt><dd class="col-7">@animal.Status</dd>
+                <dt class="col-5">Sex / class</dt><dd class="col-7">@animal.Sex</dd>
+                <dt class="col-5">Breed</dt><dd class="col-7">@animal.Breed</dd>
+                <dt class="col-5">Born</dt><dd class="col-7">@animal.BirthDate?.ToString("d MMM yyyy")</dd>
+                <dt class="col-5">Dam</dt>
+                <dd class="col-7">@if (animal.Dam is not null) { <a href="animals/@animal.Dam.Id">@animal.Dam.DisplayName</a> }</dd>
+                <dt class="col-5">Sire</dt>
+                <dd class="col-7">@if (animal.Sire is not null) { <a href="animals/@animal.Sire.Id">@animal.Sire.DisplayName</a> }</dd>
+                <dt class="col-5">Paddock</dt><dd class="col-7">@(animal.CurrentPaddock?.Name ?? "—")</dd>
+            </dl>
+            @if (!string.IsNullOrWhiteSpace(animal.Notes))
+            {
+                <p style="white-space: pre-line">@animal.Notes</p>
+            }
+
+            <h5 class="mt-4">Move</h5>
+            <div class="d-flex gap-2">
+                <select class="form-select" @bind="moveToPaddockId">
+                    <option value="">Off farm</option>
+                    @foreach (var p in paddocks)
+                    {
+                        <option value="@p.Id">@p.Name</option>
+                    }
+                </select>
+                <input type="date" class="form-control" style="max-width: 11rem" @bind="moveDate" />
+                <button class="btn btn-outline-primary" @onclick="MoveAsync">Move</button>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <h5>Health history</h5>
+            @if (animal.HealthRecords.Count == 0)
+            {
+                <p class="text-muted">No health records.</p>
+            }
+            else
+            {
+                <table class="table table-sm">
+                    <thead><tr><th>Date</th><th>Type</th><th>Product</th><th>Dose</th><th>WHP until</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in animal.HealthRecords.OrderByDescending(h => h.Date))
+                        {
+                            <tr>
+                                <td>@h.Date.ToString("d MMM yyyy")</td>
+                                <td>@h.Type</td>
+                                <td>@h.Product</td>
+                                <td>@h.Dose</td>
+                                <td>@(h.WithholdingDays > 0 ? h.WithholdingUntil.ToString("d MMM yyyy") : "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <h5 class="mt-4">Movements</h5>
+            @if (animal.Movements.Count == 0)
+            {
+                <p class="text-muted">No movements recorded.</p>
+            }
+            else
+            {
+                <table class="table table-sm">
+                    <thead><tr><th>Date</th><th>From</th><th>To</th><th>Notes</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in animal.Movements.OrderByDescending(m => m.Date).ThenByDescending(m => m.Id))
+                        {
+                            <tr>
+                                <td>@m.Date.ToString("d MMM yyyy")</td>
+                                <td>@(m.FromPaddock?.Name ?? "Off farm")</td>
+                                <td>@(m.ToPaddock?.Name ?? "Off farm")</td>
+                                <td>@m.Notes</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Animal? animal;
+    private bool notFound;
+    private DateOnly? withholdingUntil;
+    private List<Paddock> paddocks = [];
+    private int? moveToPaddockId;
+    private DateOnly moveDate = DateOnly.FromDateTime(DateTime.Today);
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        animal = await db.Animals
+            .Include(a => a.Dam)
+            .Include(a => a.Sire)
+            .Include(a => a.CurrentPaddock)
+            .Include(a => a.HealthRecords)
+            .Include(a => a.Movements).ThenInclude(m => m.FromPaddock)
+            .Include(a => a.Movements).ThenInclude(m => m.ToPaddock)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(a => a.Id == Id);
+        notFound = animal is null;
+        if (animal is null) return;
+
+        paddocks = await db.Paddocks.OrderBy(p => p.Name).ToListAsync();
+        moveToPaddockId = animal.CurrentPaddockId;
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        withholdingUntil = animal.HealthRecords
+            .Where(h => h.IsInWithholding(today))
+            .Select(h => (DateOnly?)h.WithholdingUntil)
+            .Max();
+    }
+
+    private async Task MoveAsync()
+    {
+        await Herd.MoveAsync([Id], moveToPaddockId, moveDate, null);
+        await LoadAsync();
+    }
+}

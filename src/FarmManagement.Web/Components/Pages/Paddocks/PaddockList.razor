@@ -1,0 +1,83 @@
+@page "/paddocks"
+@attribute [Authorize]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+<PageTitle>Paddocks</PageTitle>
+
+<h1>Paddocks</h1>
+
+@if (paddocks is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table class="table table-hover">
+        <thead><tr><th>Name</th><th>Area (ha)</th><th>Head</th><th>Stocking (head/ha)</th></tr></thead>
+        <tbody>
+            @foreach (var p in paddocks)
+            {
+                <tr>
+                    <td><a href="paddocks/@p.Id">@p.Name</a></td>
+                    <td>@p.AreaHectares</td>
+                    <td>@p.Head</td>
+                    <td>@(p.AreaHectares > 0 ? (p.Head / p.AreaHectares.Value).ToString("0.0") : "")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (paddocks.Count == 0)
+    {
+        <p class="text-muted">No paddocks yet — add your first one below.</p>
+    }
+
+    <h5 class="mt-4">Add paddock</h5>
+    <EditForm Model="newPaddock" OnValidSubmit="AddAsync" FormName="paddock-add" class="col-lg-8">
+        <DataAnnotationsValidator />
+        @if (error is not null)
+        {
+            <div class="alert alert-danger">@error</div>
+        }
+        <div class="d-flex gap-2">
+            <InputText class="form-control" placeholder="Name" @bind-Value="newPaddock.Name" />
+            <InputNumber class="form-control" style="max-width: 10rem" placeholder="Area (ha)" @bind-Value="newPaddock.AreaHectares" />
+            <button type="submit" class="btn btn-primary">Add</button>
+        </div>
+        <ValidationMessage For="() => newPaddock.Name" />
+    </EditForm>
+}
+
+@code {
+    private record PaddockRow(int Id, string Name, decimal? AreaHectares, int Head);
+
+    private List<PaddockRow>? paddocks;
+    private Paddock newPaddock = new();
+    private string? error;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        paddocks = await db.Paddocks
+            .OrderBy(p => p.Name)
+            .Select(p => new PaddockRow(p.Id, p.Name, p.AreaHectares, p.Animals.Count(a => a.Status == AnimalStatus.Active)))
+            .ToListAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        newPaddock.Name = newPaddock.Name.Trim();
+        if (await db.Paddocks.AnyAsync(p => p.Name == newPaddock.Name))
+        {
+            error = $"A paddock called {newPaddock.Name} already exists.";
+            return;
+        }
+        db.Paddocks.Add(newPaddock);
+        await db.SaveChangesAsync();
+        newPaddock = new();
+        error = null;
+        await LoadAsync();
+    }
+}

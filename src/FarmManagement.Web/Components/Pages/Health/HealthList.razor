@@ -1,0 +1,57 @@
+@page "/health"
+@attribute [Authorize]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+<PageTitle>Health</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Health records</h1>
+    <a class="btn btn-primary" href="health/new">Add record</a>
+</div>
+
+@if (records is null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (records.Count == 0)
+{
+    <p class="text-muted">No health records yet.</p>
+}
+else
+{
+    <table class="table table-hover table-sm">
+        <thead>
+            <tr><th>Date</th><th>Animal</th><th>Type</th><th>Product</th><th>Dose</th><th>By</th><th>WHP until</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var h in records)
+            {
+                <tr class="@(h.IsInWithholding(today) ? "table-danger" : "")">
+                    <td>@h.Date.ToString("d MMM yyyy")</td>
+                    <td><a href="animals/@h.AnimalId">@h.Animal.TagNumber</a></td>
+                    <td>@h.Type</td>
+                    <td>@h.Product</td>
+                    <td>@h.Dose</td>
+                    <td>@h.AdministeredBy</td>
+                    <td>@(h.WithholdingDays > 0 ? h.WithholdingUntil.ToString("d MMM yyyy") : "")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="text-muted">Showing the latest @records.Count records. Rows in red are still within their withholding period.</p>
+}
+
+@code {
+    private const int PageSize = 200;
+
+    private List<HealthRecord>? records;
+    private readonly DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        records = await db.HealthRecords.Include(h => h.Animal)
+            .OrderByDescending(h => h.Date).ThenByDescending(h => h.Id)
+            .Take(PageSize).ToListAsync();
+    }
+}

@@ -1,0 +1,103 @@
+﻿@page "/"
+@attribute [Authorize]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject HerdService Herd
+
+<PageTitle>Dashboard</PageTitle>
+
+<h1>Dashboard</h1>
+
+@if (activeCount is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-sm-4">
+            <div class="card"><div class="card-body">
+                <div class="text-muted">Active head</div>
+                <div class="fs-2">@activeCount</div>
+            </div></div>
+        </div>
+        <div class="col-sm-4">
+            <div class="card"><div class="card-body">
+                <div class="text-muted">Paddocks</div>
+                <div class="fs-2">@paddockCount</div>
+            </div></div>
+        </div>
+        <div class="col-sm-4">
+            <div class="card"><div class="card-body">
+                <div class="text-muted">In withholding</div>
+                <div class="fs-2 @(withholding.Count > 0 ? "text-danger" : "")">@withholding.Count</div>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <h4>Withholding — do not sell</h4>
+            @if (withholding.Count == 0)
+            {
+                <p class="text-muted">No animals currently in a withholding period.</p>
+            }
+            else
+            {
+                <table class="table table-sm">
+                    <thead><tr><th>Animal</th><th>Clear on</th></tr></thead>
+                    <tbody>
+                        @foreach (var (animal, until) in withholding)
+                        {
+                            <tr>
+                                <td><a href="animals/@animal.Id">@animal.DisplayName</a></td>
+                                <td>@until.ToString("d MMM yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+        <div class="col-lg-6">
+            <h4>Recent health records</h4>
+            @if (recentHealth.Count == 0)
+            {
+                <p class="text-muted">Nothing recorded yet. <a href="health/new">Add a record</a>.</p>
+            }
+            else
+            {
+                <table class="table table-sm">
+                    <thead><tr><th>Date</th><th>Animal</th><th>Type</th><th>Product</th></tr></thead>
+                    <tbody>
+                        @foreach (var h in recentHealth)
+                        {
+                            <tr>
+                                <td>@h.Date.ToString("d MMM")</td>
+                                <td><a href="animals/@h.AnimalId">@h.Animal.TagNumber</a></td>
+                                <td>@h.Type</td>
+                                <td>@h.Product</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private int? activeCount;
+    private int paddockCount;
+    private List<(Animal Animal, DateOnly Until)> withholding = [];
+    private List<HealthRecord> recentHealth = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        activeCount = await db.Animals.CountAsync(a => a.Status == AnimalStatus.Active);
+        paddockCount = await db.Paddocks.CountAsync();
+        recentHealth = await db.HealthRecords.Include(h => h.Animal)
+            .OrderByDescending(h => h.Date).ThenByDescending(h => h.Id)
+            .Take(10).ToListAsync();
+        withholding = await Herd.GetAnimalsInWithholdingAsync(DateOnly.FromDateTime(DateTime.Today));
+    }
+}

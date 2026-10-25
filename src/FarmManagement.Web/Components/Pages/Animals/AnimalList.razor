@@ -1,0 +1,78 @@
+@page "/animals"
+@attribute [Authorize]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+<PageTitle>Herd</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Herd</h1>
+    <a class="btn btn-primary" href="animals/new">Add animal</a>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-sm-6">
+        <input class="form-control" placeholder="Search tag, name or breed" @bind="search" @bind:event="oninput" />
+    </div>
+    <div class="col-sm-3">
+        <select class="form-select" @bind="statusFilter">
+            <option value="">All statuses</option>
+            @foreach (var s in Enum.GetValues<AnimalStatus>())
+            {
+                <option value="@s">@s</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (animals is null)
+{
+    <p><em>Loading...</em></p>
+}
+else if (Filtered.Count == 0)
+{
+    <p class="text-muted">No animals match.</p>
+}
+else
+{
+    <table class="table table-hover">
+        <thead>
+            <tr><th>Tag</th><th>Name</th><th>Sex</th><th>Breed</th><th>Born</th><th>Paddock</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var a in Filtered)
+            {
+                <tr>
+                    <td><a href="animals/@a.Id">@a.TagNumber</a></td>
+                    <td>@a.Name</td>
+                    <td>@a.Sex</td>
+                    <td>@a.Breed</td>
+                    <td>@a.BirthDate?.ToString("d MMM yyyy")</td>
+                    <td>@a.CurrentPaddock?.Name</td>
+                    <td>@a.Status</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="text-muted">@Filtered.Count animal(s)</p>
+}
+
+@code {
+    private List<Animal>? animals;
+    private string search = "";
+    private string statusFilter = nameof(AnimalStatus.Active);
+
+    // The herd is small enough to filter in memory, which keeps typing in the search box responsive.
+    private List<Animal> Filtered => animals!
+        .Where(a => statusFilter == "" || a.Status.ToString() == statusFilter)
+        .Where(a => search == ""
+            || a.TagNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || (a.Name?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (a.Breed?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        animals = await db.Animals.Include(a => a.CurrentPaddock).OrderBy(a => a.TagNumber).ToListAsync();
+    }
+}

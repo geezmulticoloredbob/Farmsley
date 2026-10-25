@@ -1,0 +1,145 @@
+@page "/paddocks/{Id:int}"
+@attribute [Authorize]
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject HerdService Herd
+
+<PageTitle>@paddock?.Name</PageTitle>
+
+@if (paddock is null)
+{
+    <p><em>@(notFound ? "Paddock not found." : "Loading...")</em></p>
+}
+else
+{
+    <h1>@paddock.Name</h1>
+
+    <EditForm Model="paddock" OnValidSubmit="SaveAsync" FormName="paddock-edit" class="col-lg-8 mb-4">
+        <DataAnnotationsValidator />
+        @if (error is not null)
+        {
+            <div class="alert alert-danger">@error</div>
+        }
+        <div class="row g-2">
+            <div class="col-sm-5">
+                <label class="form-label">Name</label>
+                <InputText class="form-control" @bind-Value="paddock.Name" />
+                <ValidationMessage For="() => paddock.Name" />
+            </div>
+            <div class="col-sm-3">
+                <label class="form-label">Area (ha)</label>
+                <InputNumber class="form-control" @bind-Value="paddock.AreaHectares" />
+            </div>
+            <div class="col-12">
+                <label class="form-label">Notes</label>
+                <InputTextArea class="form-control" rows="2" @bind-Value="paddock.Notes" />
+            </div>
+        </div>
+        <button type="submit" class="btn btn-outline-primary mt-2">Save</button>
+        @if (saved) { <span class="text-success ms-2">Saved</span> }
+    </EditForm>
+
+    <h4>Animals here (@animals.Count)</h4>
+    @if (animals.Count == 0)
+    {
+        <p class="text-muted">This paddock is empty.</p>
+    }
+    else
+    {
+        <table class="table table-sm">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" class="form-check-input" checked="@(selected.Count == animals.Count)" @onchange="ToggleAll" /></th>
+                    <th>Tag</th><th>Name</th><th>Sex</th><th>Breed</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in animals)
+                {
+                    <tr>
+                        <td><input type="checkbox" class="form-check-input" checked="@selected.Contains(a.Id)" @onchange="() => Toggle(a.Id)" /></td>
+                        <td><a href="animals/@a.Id">@a.TagNumber</a></td>
+                        <td>@a.Name</td>
+                        <td>@a.Sex</td>
+                        <td>@a.Breed</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <h5>Move selected (@selected.Count)</h5>
+        <div class="d-flex gap-2 col-lg-8">
+            <select class="form-select" @bind="moveToPaddockId">
+                <option value="">Off farm</option>
+                @foreach (var p in otherPaddocks)
+                {
+                    <option value="@p.Id">@p.Name</option>
+                }
+            </select>
+            <input type="date" class="form-control" style="max-width: 11rem" @bind="moveDate" />
+            <button class="btn btn-primary" disabled="@(selected.Count == 0)" @onclick="MoveSelectedAsync">Move</button>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Paddock? paddock;
+    private bool notFound;
+    private bool saved;
+    private string? error;
+    private List<Animal> animals = [];
+    private List<Paddock> otherPaddocks = [];
+    private HashSet<int> selected = [];
+    private int? moveToPaddockId;
+    private DateOnly moveDate = DateOnly.FromDateTime(DateTime.Today);
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        paddock = await db.Paddocks.FindAsync(Id);
+        notFound = paddock is null;
+        if (paddock is null) return;
+
+        animals = await db.Animals
+            .Where(a => a.CurrentPaddockId == Id && a.Status == AnimalStatus.Active)
+            .OrderBy(a => a.TagNumber).ToListAsync();
+        otherPaddocks = await db.Paddocks.Where(p => p.Id != Id).OrderBy(p => p.Name).ToListAsync();
+        moveToPaddockId = otherPaddocks.FirstOrDefault()?.Id;
+        selected.Clear();
+    }
+
+    private void Toggle(int animalId)
+    {
+        if (!selected.Remove(animalId)) selected.Add(animalId);
+    }
+
+    private void ToggleAll()
+    {
+        selected = selected.Count == animals.Count ? [] : animals.Select(a => a.Id).ToHashSet();
+    }
+
+    private async Task SaveAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        paddock!.Name = paddock.Name.Trim();
+        if (await db.Paddocks.AnyAsync(p => p.Name == paddock.Name && p.Id != paddock.Id))
+        {
+            error = $"A paddock called {paddock.Name} already exists.";
+            saved = false;
+            return;
+        }
+        db.Paddocks.Update(paddock);
+        await db.SaveChangesAsync();
+        error = null;
+        saved = true;
+    }
+
+    private async Task MoveSelectedAsync()
+    {
+        await Herd.MoveAsync(selected, moveToPaddockId, moveDate, null);
+        await LoadAsync();
+    }
+}

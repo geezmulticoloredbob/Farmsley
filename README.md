@@ -15,7 +15,19 @@ cd src/Farmsley.Web
 dotnet run
 ```
 
-The SQLite database (`Data/app.db`) is created and migrated automatically on startup. Register an account, then use the confirmation link shown on screen (no email is sent in development).
+The SQLite database (`Data/app.db`) is created and migrated automatically on startup.
+
+## Accounts
+
+There is no public sign-up. Accounts listed under `Seed:Users` in configuration are created on startup, and admins add everyone else from the **Users** page (which also handles password resets, since no email is sent yet).
+
+Keep seed passwords out of the repo: use `dotnet user-secrets` locally, or environment variables on the server:
+
+```
+Seed__Users__0__Email=you@example.com
+Seed__Users__0__Password=<temporary password>
+Seed__Users__0__Admin=true
+```
 
 ## Changing the data model
 

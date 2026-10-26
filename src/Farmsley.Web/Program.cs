@@ -35,6 +35,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
         options.SignIn.RequireConfirmedAccount = true;
         options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
     })
+    .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
@@ -45,10 +46,12 @@ builder.Services.AddScoped<HerdService>();
 
 var app = builder.Build();
 
-// Keep the database schema current on startup so a fresh checkout just runs.
+// Keep the database schema current on startup so a fresh checkout just runs,
+// and create any configured accounts (registration is invite-only).
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+    await IdentitySeeder.SeedAsync(scope.ServiceProvider, app.Configuration);
 }
 
 // Configure the HTTP request pipeline.

@@ -4,7 +4,7 @@ using Farmsley.Web.Data;
 
 namespace Farmsley.Web.Components.Account;
 
-// Remove the "else if (EmailSender is IdentityNoOpEmailSender)" block from RegisterConfirmation.razor after updating with a real implementation.
+// Replace with a real email sender (e.g. SMTP) to enable password reset and email confirmation emails.
 internal sealed class IdentityNoOpEmailSender : IEmailSender<ApplicationUser>
 {
     private readonly IEmailSender emailSender = new NoOpEmailSender();

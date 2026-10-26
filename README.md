@@ -1,4 +1,4 @@
-# Farm Manager
+# Farmsley
 
 A beef farm management app for the family farm, built with ASP.NET Core Blazor (.NET 10), EF Core and SQLite.
 
@@ -11,7 +11,7 @@ A beef farm management app for the family farm, built with ASP.NET Core Blazor (
 ## Running locally
 
 ```sh
-cd src/FarmManagement.Web
+cd src/Farmsley.Web
 dotnet run
 ```
 
@@ -21,13 +21,13 @@ The SQLite database (`Data/app.db`) is created and migrated automatically on sta
 
 ```sh
 dotnet tool restore
-cd src/FarmManagement.Web
+cd src/Farmsley.Web
 dotnet ef migrations add <Name> -o Data/Migrations
 ```
 
 ## Layout
 
-- `src/FarmManagement.Web/Domain`: entities (Animal, Paddock, Movement, HealthRecord)
-- `src/FarmManagement.Web/Data`: EF Core DbContext and migrations
-- `src/FarmManagement.Web/Services`: herd operations (moves, withholding)
-- `src/FarmManagement.Web/Components/Pages`: Blazor pages
+- `src/Farmsley.Web/Domain`: entities (Animal, Paddock, Movement, HealthRecord)
+- `src/Farmsley.Web/Data`: EF Core DbContext and migrations
+- `src/Farmsley.Web/Services`: herd operations (moves, withholding)
+- `src/Farmsley.Web/Components/Pages`: Blazor pages

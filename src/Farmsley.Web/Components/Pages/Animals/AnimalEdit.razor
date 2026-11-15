@@ -33,14 +33,27 @@ else
                 <InputText class="form-control" @bind-Value="animal.Name" />
             </div>
             <div class="col-sm-4">
-                <label class="form-label">Sex / class</label>
-                <InputSelect class="form-select" @bind-Value="animal.Sex">
-                    @foreach (var s in Enum.GetValues<AnimalSex>())
+                <label class="form-label">Class</label>
+                <InputSelect class="form-select" @bind-Value="animal.Class">
+                    @foreach (var c in Enum.GetValues<AnimalClass>())
                     {
-                        <option value="@s">@s</option>
+                        <option value="@c">@c</option>
                     }
                 </InputSelect>
             </div>
+            @if (animal.Class == AnimalClass.Calf)
+            {
+                <div class="col-sm-4">
+                    <label class="form-label">Calf type</label>
+                    <InputSelect class="form-select" @bind-Value="animal.CalfType">
+                        <option value="">Not recorded</option>
+                        @foreach (var t in Enum.GetValues<CalfType>())
+                        {
+                            <option value="@t">@t calf</option>
+                        }
+                    </InputSelect>
+                </div>
+            }
             <div class="col-sm-4">
                 <label class="form-label">Breed</label>
                 <InputText class="form-control" @bind-Value="animal.Breed" />
@@ -62,7 +75,7 @@ else
                 <label class="form-label">Dam</label>
                 <InputSelect class="form-select" @bind-Value="animal.DamId">
                     <option value="">Unknown</option>
-                    @foreach (var a in others.Where(a => a.Sex is AnimalSex.Cow or AnimalSex.Heifer))
+                    @foreach (var a in others.Where(a => a.Class is AnimalClass.Cow or AnimalClass.Heifer))
                     {
                         <option value="@a.Id">@a.DisplayName</option>
                     }
@@ -72,7 +85,7 @@ else
                 <label class="form-label">Sire</label>
                 <InputSelect class="form-select" @bind-Value="animal.SireId">
                     <option value="">Unknown</option>
-                    @foreach (var a in others.Where(a => a.Sex == AnimalSex.Bull))
+                    @foreach (var a in others.Where(a => a.Class == AnimalClass.Bull))
                     {
                         <option value="@a.Id">@a.DisplayName</option>
                     }
@@ -131,6 +144,7 @@ else
     {
         await using var db = await DbFactory.CreateDbContextAsync();
         animal!.TagNumber = animal.TagNumber.Trim();
+        if (animal.Class != AnimalClass.Calf) animal.CalfType = null;
 
         if (await db.Animals.AnyAsync(a => a.TagNumber == animal.TagNumber && a.Id != animal.Id))
         {

@@ -12,7 +12,10 @@ public class Animal
     [MaxLength(100)]
     public string? Name { get; set; }
 
-    public AnimalSex Sex { get; set; }
+    public AnimalClass Class { get; set; }
+
+    /// <summary>Only used when <see cref="Class"/> is Calf; null means not yet recorded.</summary>
+    public CalfType? CalfType { get; set; }
 
     [MaxLength(100)]
     public string? Breed { get; set; }
@@ -38,15 +41,24 @@ public class Animal
     public List<Movement> Movements { get; set; } = [];
 
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? TagNumber : $"{TagNumber} ({Name})";
+
+    public string ClassDisplay => Class == AnimalClass.Calf ? $"Calf – {CalfType?.ToString() ?? "?"}" : Class.ToString();
 }
 
-public enum AnimalSex
+public enum AnimalClass
 {
     Cow,
     Heifer,
     Bull,
     Steer,
     Calf
+}
+
+public enum CalfType
+{
+    Heifer,
+    Bull,
+    Steer
 }
 
 public enum AnimalStatus

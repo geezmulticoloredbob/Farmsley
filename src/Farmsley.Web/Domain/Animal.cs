@@ -17,8 +17,8 @@ public class Animal
     /// <summary>Only used when <see cref="Class"/> is Calf; null means not yet recorded.</summary>
     public CalfType? CalfType { get; set; }
 
-    [MaxLength(100)]
-    public string? Breed { get; set; }
+    public int? BreedId { get; set; }
+    public Breed? Breed { get; set; }
 
     public DateOnly? BirthDate { get; set; }
 

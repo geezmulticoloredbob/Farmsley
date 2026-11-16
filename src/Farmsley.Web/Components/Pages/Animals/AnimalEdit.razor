@@ -56,7 +56,16 @@ else
             }
             <div class="col-sm-4">
                 <label class="form-label">Breed</label>
-                <InputText class="form-control" @bind-Value="animal.Breed" />
+                <InputSelect class="form-select" @bind-Value="animal.BreedId">
+                    <option value="">Not recorded</option>
+                    @foreach (var b in breeds)
+                    {
+                        <option value="@b.Id">@b.Name</option>
+                    }
+                </InputSelect>
+                <AuthorizeView Roles="@Roles.Admin" Context="auth">
+                    <div class="form-text">Missing a breed? Add it in <a href="admin/settings">Settings</a>.</div>
+                </AuthorizeView>
             </div>
             <div class="col-sm-4">
                 <label class="form-label">Birth date</label>
@@ -124,6 +133,7 @@ else
     private Animal? animal;
     private List<Animal> others = [];
     private List<Paddock> paddocks = [];
+    private List<Breed> breeds = [];
     private int? startingPaddockId;
     private string? error;
 
@@ -138,6 +148,7 @@ else
         }
         others = await db.Animals.Where(a => a.Id != animal.Id).OrderBy(a => a.TagNumber).ToListAsync();
         paddocks = await db.Paddocks.OrderBy(p => p.Name).ToListAsync();
+        breeds = await db.Breeds.OrderBy(b => b.Name).ToListAsync();
     }
 
     private async Task SaveAsync()

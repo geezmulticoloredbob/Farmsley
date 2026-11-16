@@ -45,7 +45,7 @@ else
                     <td><a href="animals/@a.Id">@a.TagNumber</a></td>
                     <td>@a.Name</td>
                     <td>@a.ClassDisplay</td>
-                    <td>@a.Breed</td>
+                    <td>@a.Breed?.Name</td>
                     <td>@a.BirthDate?.ToString("d MMM yyyy")</td>
                     <td>@a.CurrentPaddock?.Name</td>
                     <td>@a.Status</td>
@@ -67,12 +67,12 @@ else
         .Where(a => search == ""
             || a.TagNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
             || (a.Name?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
-            || (a.Breed?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
+            || (a.Breed?.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
         .ToList();
 
     protected override async Task OnInitializedAsync()
     {
         await using var db = await DbFactory.CreateDbContextAsync();
-        animals = await db.Animals.Include(a => a.CurrentPaddock).OrderBy(a => a.TagNumber).ToListAsync();
+        animals = await db.Animals.Include(a => a.Breed).Include(a => a.CurrentPaddock).OrderBy(a => a.TagNumber).ToListAsync();
     }
 }

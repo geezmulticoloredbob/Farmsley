@@ -60,7 +60,7 @@ else
                         <td><a href="animals/@a.Id">@a.TagNumber</a></td>
                         <td>@a.Name</td>
                         <td>@a.ClassDisplay</td>
-                        <td>@a.Breed</td>
+                        <td>@a.Breed?.Name</td>
                     </tr>
                 }
             </tbody>
@@ -104,6 +104,7 @@ else
         if (paddock is null) return;
 
         animals = await db.Animals
+            .Include(a => a.Breed)
             .Where(a => a.CurrentPaddockId == Id && a.Status == AnimalStatus.Active)
             .OrderBy(a => a.TagNumber).ToListAsync();
         otherPaddocks = await db.Paddocks.Where(p => p.Id != Id).OrderBy(p => p.Name).ToListAsync();

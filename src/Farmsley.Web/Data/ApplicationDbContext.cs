@@ -7,6 +7,7 @@ namespace Farmsley.Web.Data;
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<ApplicationUser>(options)
 {
     public DbSet<Animal> Animals => Set<Animal>();
+    public DbSet<Breed> Breeds => Set<Breed>();
     public DbSet<Paddock> Paddocks => Set<Paddock>();
     public DbSet<Movement> Movements => Set<Movement>();
     public DbSet<HealthRecord> HealthRecords => Set<HealthRecord>();
@@ -27,7 +28,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasOne(a => a.Dam).WithMany().HasForeignKey(a => a.DamId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(a => a.Sire).WithMany().HasForeignKey(a => a.SireId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(a => a.CurrentPaddock).WithMany(p => p.Animals).HasForeignKey(a => a.CurrentPaddockId).OnDelete(DeleteBehavior.SetNull);
+            // Breeds in use can't be deleted; the Settings page checks this first.
+            e.HasOne(a => a.Breed).WithMany().HasForeignKey(a => a.BreedId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        builder.Entity<Breed>().HasIndex(b => b.Name).IsUnique();
 
         builder.Entity<Paddock>().HasIndex(p => p.Name).IsUnique();
 

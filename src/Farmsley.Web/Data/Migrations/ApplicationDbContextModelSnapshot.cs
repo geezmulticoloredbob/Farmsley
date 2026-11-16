@@ -91,9 +91,8 @@ namespace Farmsley.Web.Migrations
                     b.Property<DateOnly?>("BirthDate")
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Breed")
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                    b.Property<int?>("BreedId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("CalfType")
                         .HasMaxLength(20)
@@ -135,6 +134,8 @@ namespace Farmsley.Web.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BreedId");
+
                     b.HasIndex("CurrentPaddockId");
 
                     b.HasIndex("DamId");
@@ -145,6 +146,25 @@ namespace Farmsley.Web.Migrations
                         .IsUnique();
 
                     b.ToTable("Animals");
+                });
+
+            modelBuilder.Entity("Farmsley.Web.Domain.Breed", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Breeds");
                 });
 
             modelBuilder.Entity("Farmsley.Web.Domain.HealthRecord", b =>
@@ -398,6 +418,11 @@ namespace Farmsley.Web.Migrations
 
             modelBuilder.Entity("Farmsley.Web.Domain.Animal", b =>
                 {
+                    b.HasOne("Farmsley.Web.Domain.Breed", "Breed")
+                        .WithMany()
+                        .HasForeignKey("BreedId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Farmsley.Web.Domain.Paddock", "CurrentPaddock")
                         .WithMany("Animals")
                         .HasForeignKey("CurrentPaddockId")
@@ -412,6 +437,8 @@ namespace Farmsley.Web.Migrations
                         .WithMany()
                         .HasForeignKey("SireId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Breed");
 
                     b.Navigation("CurrentPaddock");
 

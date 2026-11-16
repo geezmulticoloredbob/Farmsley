@@ -1,0 +1,12 @@
+@page "/admin/settings"
+@attribute [Authorize(Roles = Roles.Admin)]
+
+<PageTitle>Settings</PageTitle>
+
+<h1>Settings</h1>
+
+<section class="mb-5">
+    <h4>Breeds</h4>
+    <p class="text-muted">The breeds offered when adding or editing an animal.</p>
+    <BreedSettings />
+</section>

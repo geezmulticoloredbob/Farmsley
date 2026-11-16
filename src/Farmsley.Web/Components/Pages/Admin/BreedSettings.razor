@@ -1,0 +1,148 @@
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+@if (message is not null)
+{
+    <div class="alert @(messageIsError ? "alert-danger" : "alert-success")">@message</div>
+}
+
+@if (breeds is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table class="table table-sm col-lg-8" style="max-width: 40rem">
+        <thead><tr><th>Breed</th><th>Animals</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var b in breeds)
+            {
+                <tr>
+                    @if (editingId == b.Id)
+                    {
+                        <td><input class="form-control form-control-sm" @bind="editName" /></td>
+                        <td>@b.AnimalCount</td>
+                        <td class="text-nowrap">
+                            <button class="btn btn-primary btn-sm" @onclick="() => RenameAsync(b.Id)">Save</button>
+                            <button class="btn btn-link btn-sm" @onclick="() => editingId = null">Cancel</button>
+                        </td>
+                    }
+                    else
+                    {
+                        <td>@b.Name</td>
+                        <td>@b.AnimalCount</td>
+                        <td class="text-nowrap">
+                            <button class="btn btn-link btn-sm" @onclick="() => StartEdit(b)">Rename</button>
+                            @if (b.AnimalCount == 0)
+                            {
+                                <button class="btn btn-link btn-sm text-danger" @onclick="() => DeleteAsync(b.Id)">Delete</button>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="form-text">Breeds in use can't be deleted. Renaming a breed updates every animal using it.</p>
+
+    <div class="d-flex gap-2" style="max-width: 30rem">
+        <input class="form-control" placeholder="New breed" @bind="newName" />
+        <button class="btn btn-primary" @onclick="AddAsync">Add</button>
+    </div>
+}
+
+@code {
+    private record BreedRow(int Id, string Name, int AnimalCount);
+
+    private List<BreedRow>? breeds;
+    private string newName = "";
+    private int? editingId;
+    private string editName = "";
+    private string? message;
+    private bool messageIsError;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        breeds = await db.Breeds
+            .OrderBy(b => b.Name)
+            .Select(b => new BreedRow(b.Id, b.Name, db.Animals.Count(a => a.BreedId == b.Id)))
+            .ToListAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var name = newName.Trim();
+        if (!await ValidateNameAsync(name, excludeId: null)) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        db.Breeds.Add(new Breed { Name = name });
+        await db.SaveChangesAsync();
+        newName = "";
+        ShowMessage($"Added {name}.", isError: false);
+        await LoadAsync();
+    }
+
+    private void StartEdit(BreedRow b)
+    {
+        editingId = b.Id;
+        editName = b.Name;
+    }
+
+    private async Task RenameAsync(int id)
+    {
+        var name = editName.Trim();
+        if (!await ValidateNameAsync(name, excludeId: id)) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.Breeds.Where(b => b.Id == id).ExecuteUpdateAsync(s => s.SetProperty(b => b.Name, name));
+        editingId = null;
+        ShowMessage($"Renamed to {name}.", isError: false);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (await db.Animals.AnyAsync(a => a.BreedId == id))
+        {
+            ShowMessage("That breed is in use, so it can't be deleted.", isError: true);
+        }
+        else
+        {
+            await db.Breeds.Where(b => b.Id == id).ExecuteDeleteAsync();
+            ShowMessage("Breed deleted.", isError: false);
+        }
+        await LoadAsync();
+    }
+
+    private async Task<bool> ValidateNameAsync(string name, int? excludeId)
+    {
+        if (name.Length == 0)
+        {
+            ShowMessage("Enter a breed name.", isError: true);
+            return false;
+        }
+        if (name.Length > 100)
+        {
+            ShowMessage("Breed names can be at most 100 characters.", isError: true);
+            return false;
+        }
+        await using var db = await DbFactory.CreateDbContextAsync();
+        // SQLite compares case-sensitively, so check case-insensitively here to stop "angus" next to "Angus".
+        var lower = name.ToLower();
+        if (await db.Breeds.AnyAsync(b => b.Name.ToLower() == lower && b.Id != excludeId))
+        {
+            ShowMessage($"{name} is already in the list.", isError: true);
+            return false;
+        }
+        return true;
+    }
+
+    private void ShowMessage(string text, bool isError)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+}

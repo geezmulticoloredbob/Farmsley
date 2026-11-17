@@ -4,7 +4,7 @@ A beef farm management app for the family farm, built with ASP.NET Core Blazor (
 
 ## Features (v0)
 
-- **Herd registry**: tag, name, sex/class, breed, birth date, dam/sire, status
+- **Herd registry**: tag, name, class (with calf type), breed from an admin-managed list, birth date, dam/sire, status
 - **Paddocks & movements**: paddock list with headcount and stocking rate, single or bulk moves with full movement history
 - **Health & treatments**: vaccinations, drenches, treatments and vet visits for one animal or a whole paddock, with meat withholding periods tracked on the dashboard
 
@@ -29,6 +29,21 @@ Seed__Users__0__Password=<temporary password>
 Seed__Users__0__Admin=true
 ```
 
+## Tests
+
+```sh
+dotnet test
+```
+
+The suite in `tests/Farmsley.Tests` runs against in-memory SQLite databases built from the real migrations, so it needs no setup:
+
+- `Domain`, `Services`: withholding periods, class labels, paddock moves
+- `Data`: migrations apply cleanly and match the model (catches a forgotten migration), data carry-over, account seeding
+- `Web`: the real app in memory, checking who can reach which pages (signed out, member, admin)
+- `Components`: page behaviour in the browser, rendered with bUnit (forms, buttons, dropdowns)
+
+GitHub Actions runs the build and tests on every pull request and push to `main` (`.github/workflows/ci.yml`).
+
 ## Changing the data model
 
 ```sh
@@ -39,7 +54,8 @@ dotnet ef migrations add <Name> -o Data/Migrations
 
 ## Layout
 
-- `src/Farmsley.Web/Domain`: entities (Animal, Paddock, Movement, HealthRecord)
+- `src/Farmsley.Web/Domain`: entities (Animal, Breed, Paddock, Movement, HealthRecord)
 - `src/Farmsley.Web/Data`: EF Core DbContext and migrations
 - `src/Farmsley.Web/Services`: herd operations (moves, withholding)
 - `src/Farmsley.Web/Components/Pages`: Blazor pages
+- `tests/Farmsley.Tests`: automated tests

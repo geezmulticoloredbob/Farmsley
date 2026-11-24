@@ -8,6 +8,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 {
     public DbSet<Animal> Animals => Set<Animal>();
     public DbSet<Breed> Breeds => Set<Breed>();
+    public DbSet<AnimalStatus> Statuses => Set<AnimalStatus>();
     public DbSet<Paddock> Paddocks => Set<Paddock>();
     public DbSet<Movement> Movements => Set<Movement>();
     public DbSet<HealthRecord> HealthRecords => Set<HealthRecord>();
@@ -30,9 +31,13 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasOne(a => a.CurrentPaddock).WithMany(p => p.Animals).HasForeignKey(a => a.CurrentPaddockId).OnDelete(DeleteBehavior.SetNull);
             // Breeds in use can't be deleted; the Settings page checks this first.
             e.HasOne(a => a.Breed).WithMany().HasForeignKey(a => a.BreedId).OnDelete(DeleteBehavior.Restrict);
+            // Same for statuses: every animal needs one, and Settings only offers Delete for unused statuses.
+            e.HasOne(a => a.Status).WithMany().HasForeignKey(a => a.StatusId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Breed>().HasIndex(b => b.Name).IsUnique();
+
+        builder.Entity<AnimalStatus>().HasIndex(s => s.Name).IsUnique();
 
         builder.Entity<Paddock>().HasIndex(p => p.Name).IsUnique();
 

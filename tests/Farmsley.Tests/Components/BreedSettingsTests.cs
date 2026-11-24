@@ -92,7 +92,7 @@ public class BreedSettingsTests : ComponentTestBase
     private void AddAnimal(string tag, int breedId)
     {
         using var db = Db();
-        db.Animals.Add(new Animal { TagNumber = tag, Class = AnimalClass.Cow, BreedId = breedId });
+        db.Animals.Add(new Animal { TagNumber = tag, Class = AnimalClass.Cow, BreedId = breedId, StatusId = Database.StatusId("Active") });
         db.SaveChanges();
     }
 }

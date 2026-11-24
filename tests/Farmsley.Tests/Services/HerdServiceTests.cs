@@ -69,7 +69,7 @@ public class HerdServiceTests : IDisposable
     {
         var treated = AddAnimal("T1");
         var cleared = AddAnimal("C1");
-        var sold = AddAnimal("S1", status: AnimalStatus.Sold);
+        var sold = AddAnimal("S1", status: "Sold");
         var soonest = AddAnimal("T2");
         using (var db = database.CreateContext())
         {
@@ -98,10 +98,32 @@ public class HerdServiceTests : IDisposable
         return (north, south);
     }
 
-    private Animal AddAnimal(string tag, int? paddockId = null, AnimalStatus status = AnimalStatus.Active)
+    [Fact]
+    public async Task GetAnimalsInWithholding_FollowsTheOnFarmFlagNotTheStatusName()
     {
+        using (var db = database.CreateContext())
+        {
+            db.Statuses.AddRange(new AnimalStatus { Name = "Agisted", OnFarm = true }, new AnimalStatus { Name = "Lent out", OnFarm = false });
+            db.SaveChanges();
+        }
+        var agisted = AddAnimal("A1", status: "Agisted");
+        var lent = AddAnimal("L1", status: "Lent out");
+        using (var db = database.CreateContext())
+        {
+            db.HealthRecords.AddRange(Treatment(agisted.Id, Today, 10), Treatment(lent.Id, Today, 10));
+            db.SaveChanges();
+        }
+
+        var result = await herd.GetAnimalsInWithholdingAsync(Today);
+
+        Assert.Equal(["A1"], result.Select(r => r.Animal.TagNumber));
+    }
+
+    private Animal AddAnimal(string tag, int? paddockId = null, string status = "Active")
+    {
+        var statusId = database.StatusId(status);
         using var db = database.CreateContext();
-        var animal = new Animal { TagNumber = tag, Class = AnimalClass.Cow, CurrentPaddockId = paddockId, Status = status };
+        var animal = new Animal { TagNumber = tag, Class = AnimalClass.Cow, CurrentPaddockId = paddockId, StatusId = statusId };
         db.Animals.Add(animal);
         db.SaveChanges();
         return animal;

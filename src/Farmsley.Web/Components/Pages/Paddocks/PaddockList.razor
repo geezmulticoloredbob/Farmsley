@@ -61,7 +61,7 @@ else
         await using var db = await DbFactory.CreateDbContextAsync();
         paddocks = await db.Paddocks
             .OrderBy(p => p.Name)
-            .Select(p => new PaddockRow(p.Id, p.Name, p.AreaHectares, p.Animals.Count(a => a.Status == AnimalStatus.Active)))
+            .Select(p => new PaddockRow(p.Id, p.Name, p.AreaHectares, p.Animals.Count(a => a.Status.OnFarm)))
             .ToListAsync();
     }
 

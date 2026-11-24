@@ -41,6 +41,13 @@ public sealed class TestDatabase : IDisposable
 
     public IDbContextFactory<ApplicationDbContext> Factory => new ContextFactory(this);
 
+    /// <summary>The id of a status by name, e.g. one of the Active/Sold/Dead/Culled statuses the migrations start with.</summary>
+    public int StatusId(string name)
+    {
+        using var db = CreateContext();
+        return db.Statuses.Single(s => s.Name == name).Id;
+    }
+
     public void Dispose() => connection.Dispose();
 
     private sealed class ContextFactory(TestDatabase database) : IDbContextFactory<ApplicationDbContext>

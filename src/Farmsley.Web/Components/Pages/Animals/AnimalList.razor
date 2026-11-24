@@ -15,11 +15,15 @@
     </div>
     <div class="col-sm-3">
         <select class="form-select" @bind="statusFilter">
-            <option value="">All statuses</option>
-            @foreach (var s in Enum.GetValues<AnimalStatus>())
-            {
-                <option value="@s">@s</option>
-            }
+            <option value="@OnFarm">On farm</option>
+            <option value="@OffFarm">Off farm</option>
+            <option value="">All animals</option>
+            <optgroup label="Status">
+                @foreach (var s in statuses)
+                {
+                    <option value="@s.Id">@s.Name</option>
+                }
+            </optgroup>
         </select>
     </div>
 </div>
@@ -48,7 +52,7 @@ else
                     <td>@a.Breed?.Name</td>
                     <td>@a.BirthDate?.ToString("d MMM yyyy")</td>
                     <td>@a.CurrentPaddock?.Name</td>
-                    <td>@a.Status</td>
+                    <td>@a.Status.Name</td>
                 </tr>
             }
         </tbody>
@@ -57,13 +61,24 @@ else
 }
 
 @code {
+    private const string OnFarm = "on-farm";
+    private const string OffFarm = "off-farm";
+
     private List<Animal>? animals;
+    private List<AnimalStatus> statuses = [];
     private string search = "";
-    private string statusFilter = nameof(AnimalStatus.Active);
+    // "on-farm", "off-farm", "" for everything, or a single status id.
+    private string statusFilter = OnFarm;
 
     // The herd is small enough to filter in memory, which keeps typing in the search box responsive.
     private List<Animal> Filtered => animals!
-        .Where(a => statusFilter == "" || a.Status.ToString() == statusFilter)
+        .Where(a => statusFilter switch
+        {
+            "" => true,
+            OnFarm => a.Status.OnFarm,
+            OffFarm => !a.Status.OnFarm,
+            _ => a.StatusId.ToString() == statusFilter
+        })
         .Where(a => search == ""
             || a.TagNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
             || (a.Name?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
@@ -73,6 +88,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await using var db = await DbFactory.CreateDbContextAsync();
-        animals = await db.Animals.Include(a => a.Breed).Include(a => a.CurrentPaddock).OrderBy(a => a.TagNumber).ToListAsync();
+        animals = await db.Animals.Include(a => a.Breed).Include(a => a.Status).Include(a => a.CurrentPaddock).OrderBy(a => a.TagNumber).ToListAsync();
+        statuses = await db.Statuses.OrderByDescending(s => s.OnFarm).ThenBy(s => s.Name).ToListAsync();
     }
 }

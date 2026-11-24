@@ -122,10 +122,8 @@ namespace Farmsley.Web.Migrations
                     b.Property<int?>("SireId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("TEXT");
+                    b.Property<int>("StatusId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("TagNumber")
                         .IsRequired()
@@ -142,10 +140,34 @@ namespace Farmsley.Web.Migrations
 
                     b.HasIndex("SireId");
 
+                    b.HasIndex("StatusId");
+
                     b.HasIndex("TagNumber")
                         .IsUnique();
 
                     b.ToTable("Animals");
+                });
+
+            modelBuilder.Entity("Farmsley.Web.Domain.AnimalStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("OnFarm")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Statuses");
                 });
 
             modelBuilder.Entity("Farmsley.Web.Domain.Breed", b =>
@@ -438,6 +460,12 @@ namespace Farmsley.Web.Migrations
                         .HasForeignKey("SireId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Farmsley.Web.Domain.AnimalStatus", "Status")
+                        .WithMany()
+                        .HasForeignKey("StatusId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Breed");
 
                     b.Navigation("CurrentPaddock");
@@ -445,6 +473,8 @@ namespace Farmsley.Web.Migrations
                     b.Navigation("Dam");
 
                     b.Navigation("Sire");
+
+                    b.Navigation("Status");
                 });
 
             modelBuilder.Entity("Farmsley.Web.Domain.HealthRecord", b =>

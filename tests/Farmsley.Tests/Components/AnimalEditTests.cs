@@ -2,6 +2,7 @@ using Bunit;
 using Farmsley.Web.Components.Pages.Animals;
 using Farmsley.Web.Domain;
 using Microsoft.AspNetCore.Components;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Farmsley.Tests.Components;
@@ -43,7 +44,7 @@ public class AnimalEditTests : ComponentTestBase
         int id;
         using (var db = Db())
         {
-            var calf = new Animal { TagNumber = "C1", Class = AnimalClass.Calf, CalfType = CalfType.Steer };
+            var calf = new Animal { TagNumber = "C1", Class = AnimalClass.Calf, CalfType = CalfType.Steer, StatusId = Database.StatusId("Active") };
             db.Animals.Add(calf);
             db.SaveChanges();
             id = calf.Id;
@@ -63,7 +64,7 @@ public class AnimalEditTests : ComponentTestBase
     {
         using (var db = Db())
         {
-            db.Animals.Add(new Animal { TagNumber = "A1", Class = AnimalClass.Cow });
+            db.Animals.Add(new Animal { TagNumber = "A1", Class = AnimalClass.Cow, StatusId = Database.StatusId("Active") });
             db.SaveChanges();
         }
         var cut = Render<AnimalEdit>();
@@ -97,6 +98,84 @@ public class AnimalEditTests : ComponentTestBase
 
         SignInAsAdmin();
         Assert.Contains("Missing a breed?", Render<AnimalEdit>().Markup);
+    }
+
+    [Fact]
+    public void NewAnimal_StartsOnTheFirstOnFarmStatus()
+    {
+        var cut = Render<AnimalEdit>();
+
+        cut.Find("input.form-control").Change("A1");
+        cut.Find("form").Submit();
+
+        using var db = Db();
+        Assert.Equal("Active", db.Animals.Include(a => a.Status).Single().Status.Name);
+    }
+
+    [Fact]
+    public void StatusDropdown_MarksOffFarmStatuses()
+    {
+        var options = Render<AnimalEdit>().Find("label:contains('Status') + select").QuerySelectorAll("option").Select(o => o.TextContent);
+
+        Assert.Equal(["Active", "Culled (off farm)", "Dead (off farm)", "Sold (off farm)"], options);
+    }
+
+    [Fact]
+    public void Save_WithOffFarmStatus_MovesTheAnimalOutOfItsPaddock()
+    {
+        int id;
+        using (var db = Db())
+        {
+            var paddock = new Paddock { Name = "North" };
+            db.Paddocks.Add(paddock);
+            db.SaveChanges();
+            var cow = new Animal { TagNumber = "A1", Class = AnimalClass.Cow, StatusId = Database.StatusId("Active"), CurrentPaddockId = paddock.Id };
+            db.Animals.Add(cow);
+            db.SaveChanges();
+            id = cow.Id;
+        }
+        var cut = Render<AnimalEdit>(p => p.Add(x => x.Id, id));
+
+        cut.Find("label:contains('Status') + select").Change(Database.StatusId("Sold").ToString());
+        cut.Find("form").Submit();
+
+        using var check = Db();
+        var animal = check.Animals.Include(a => a.Status).Single();
+        Assert.Equal("Sold", animal.Status.Name);
+        Assert.Null(animal.CurrentPaddockId);
+        var move = Assert.Single(check.Movements);
+        Assert.Null(move.ToPaddockId);
+        Assert.Equal("Status changed to Sold", move.Notes);
+    }
+
+    [Fact]
+    public void Save_ExistingAnimal_KeepsChangedBreedAndDam()
+    {
+        int id, damId, breedId;
+        using (var db = Db())
+        {
+            var angus = new Breed { Name = "Angus" };
+            var wagyu = new Breed { Name = "Wagyu" };
+            db.Breeds.AddRange(angus, wagyu);
+            var active = Database.StatusId("Active");
+            var oldDam = new Animal { TagNumber = "D1", Class = AnimalClass.Cow, StatusId = active };
+            var newDam = new Animal { TagNumber = "D2", Class = AnimalClass.Cow, StatusId = active };
+            db.Animals.AddRange(oldDam, newDam);
+            db.SaveChanges();
+            var calf = new Animal { TagNumber = "C1", Class = AnimalClass.Heifer, StatusId = active, Breed = angus, DamId = oldDam.Id };
+            db.Animals.Add(calf);
+            db.SaveChanges();
+            (id, damId, breedId) = (calf.Id, newDam.Id, wagyu.Id);
+        }
+        var cut = Render<AnimalEdit>(p => p.Add(x => x.Id, id));
+
+        cut.Find("label:contains('Breed') + select").Change(breedId.ToString());
+        cut.Find("label:contains('Dam') + select").Change(damId.ToString());
+        cut.Find("form").Submit();
+
+        var saved = Db().Animals.Single(a => a.Id == id);
+        Assert.Equal(breedId, saved.BreedId);
+        Assert.Equal(damId, saved.DamId);
     }
 
     private static AngleSharp.Dom.IElement ClassSelect(IRenderedComponent<AnimalEdit> cut) =>

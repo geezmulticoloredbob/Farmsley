@@ -53,6 +53,39 @@ public class MigrationTests
         }
     }
 
+    [Fact]
+    public void AddStatusesList_StartsWithTheOldStatusesAndCarriesAnimalsOver()
+    {
+        using var database = new TestDatabase(migrate: false);
+        using (var db = database.CreateContext())
+        {
+            db.GetService<IMigrator>().Migrate("20261116081535_AddBreedsList");
+        }
+
+        Execute(database.Connection, """
+            INSERT INTO Animals (TagNumber, Class, Status, CreatedAt) VALUES
+              ('A1', 'Cow', 'Active', '2026-11-24'),
+              ('S1', 'Steer', 'Sold', '2026-11-24'),
+              ('D1', 'Cow', 'Dead', '2026-11-24'),
+              ('C1', 'Cow', 'Culled', '2026-11-24');
+            """);
+
+        using (var db = database.CreateContext())
+        {
+            db.Database.Migrate();
+
+            var statuses = db.Statuses.OrderBy(s => s.Id).Select(s => new { s.Name, s.OnFarm }).ToList();
+            Assert.Equal(["Active", "Sold", "Dead", "Culled"], statuses.Select(s => s.Name));
+            Assert.Equal([true, false, false, false], statuses.Select(s => s.OnFarm));
+
+            var byTag = db.Animals.Include(a => a.Status).ToDictionary(a => a.TagNumber, a => a.Status.Name);
+            Assert.Equal("Active", byTag["A1"]);
+            Assert.Equal("Sold", byTag["S1"]);
+            Assert.Equal("Dead", byTag["D1"]);
+            Assert.Equal("Culled", byTag["C1"]);
+        }
+    }
+
     private static void Execute(SqliteConnection connection, string sql)
     {
         using var command = connection.CreateCommand();

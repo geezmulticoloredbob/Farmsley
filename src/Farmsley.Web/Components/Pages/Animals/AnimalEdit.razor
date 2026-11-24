@@ -72,6 +72,10 @@ else
                 <InputDate class="form-control" @bind-Value="animal.BirthDate" />
             </div>
             <div class="col-sm-4">
+                <label class="form-label">Purchase date (optional)</label>
+                <InputDate class="form-control" @bind-Value="animal.PurchaseDate" />
+            </div>
+            <div class="col-sm-4">
                 <label class="form-label">Status</label>
                 <InputSelect class="form-select" @bind-Value="animal.StatusId">
                     @foreach (var s in statuses)
@@ -170,6 +174,18 @@ else
             return;
         }
 
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (animal.PurchaseDate > today)
+        {
+            error = "Purchase date can't be in the future.";
+            return;
+        }
+        if (animal.PurchaseDate < animal.BirthDate)
+        {
+            error = "Purchase date can't be before the birth date.";
+            return;
+        }
+
         var status = statuses.SingleOrDefault(s => s.Id == animal.StatusId);
         if (status is null)
         {
@@ -182,7 +198,6 @@ else
         else db.Animals.Update(animal);
         await db.SaveChangesAsync();
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
         if (IsNew && status.OnFarm && startingPaddockId is not null)
         {
             await Herd.MoveAsync([animal.Id], startingPaddockId, today, "Added to herd");

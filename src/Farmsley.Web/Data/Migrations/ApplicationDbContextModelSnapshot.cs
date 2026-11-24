@@ -119,6 +119,9 @@ namespace Farmsley.Web.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("PurchaseDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("SireId")
                         .HasColumnType("INTEGER");
 

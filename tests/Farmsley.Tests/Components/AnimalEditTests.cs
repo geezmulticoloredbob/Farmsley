@@ -178,6 +178,48 @@ public class AnimalEditTests : ComponentTestBase
         Assert.Equal(damId, saved.DamId);
     }
 
+    [Fact]
+    public void Save_StoresOptionalPurchaseDate()
+    {
+        var cut = Render<AnimalEdit>();
+
+        cut.Find("input.form-control").Change("P1");
+        PurchaseDateInput(cut).Change("2025-03-14");
+        cut.Find("form").Submit();
+
+        Assert.Equal(new DateOnly(2025, 3, 14), Db().Animals.Single().PurchaseDate);
+    }
+
+    [Fact]
+    public void Save_WithoutPurchaseDate_LeavesItEmpty()
+    {
+        var cut = Render<AnimalEdit>();
+
+        cut.Find("input.form-control").Change("B1");
+        cut.Find("form").Submit();
+
+        Assert.Null(Db().Animals.Single().PurchaseDate);
+    }
+
+    [Theory]
+    [InlineData("2024-01-01", "2023-12-31", "can't be before the birth date")]
+    [InlineData(null, "2999-01-01", "can't be in the future")]
+    public void Save_RejectsImpossiblePurchaseDates(string? born, string purchased, string message)
+    {
+        var cut = Render<AnimalEdit>();
+
+        cut.Find("input.form-control").Change("P1");
+        if (born is not null) cut.Find("label:contains('Birth date') + input").Change(born);
+        PurchaseDateInput(cut).Change(purchased);
+        cut.Find("form").Submit();
+
+        Assert.Empty(Db().Animals);
+        Assert.Contains(message, cut.Markup);
+    }
+
+    private static AngleSharp.Dom.IElement PurchaseDateInput(IRenderedComponent<AnimalEdit> cut) =>
+        cut.Find("label:contains('Purchase date') + input");
+
     private static AngleSharp.Dom.IElement ClassSelect(IRenderedComponent<AnimalEdit> cut) =>
         cut.Find("label:contains('Class') + select");
 }

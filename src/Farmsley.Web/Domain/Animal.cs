@@ -22,6 +22,9 @@ public class Animal
 
     public DateOnly? BirthDate { get; set; }
 
+    /// <summary>When the animal was bought in; null for animals bred on the farm or not recorded.</summary>
+    public DateOnly? PurchaseDate { get; set; }
+
     public int StatusId { get; set; }
     public AnimalStatus Status { get; set; } = null!;
 

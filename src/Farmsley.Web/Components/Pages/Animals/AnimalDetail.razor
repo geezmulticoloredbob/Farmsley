@@ -31,6 +31,10 @@ else
                 <dt class="col-5">Class</dt><dd class="col-7">@animal.ClassDisplay</dd>
                 <dt class="col-5">Breed</dt><dd class="col-7">@animal.Breed?.Name</dd>
                 <dt class="col-5">Born</dt><dd class="col-7">@animal.BirthDate?.ToString("d MMM yyyy")</dd>
+                @if (animal.PurchaseDate is not null)
+                {
+                    <dt class="col-5">Purchased</dt><dd class="col-7">@animal.PurchaseDate.Value.ToString("d MMM yyyy")</dd>
+                }
                 <dt class="col-5">Dam</dt>
                 <dd class="col-7">@if (animal.Dam is not null) { <a href="animals/@animal.Dam.Id">@animal.Dam.DisplayName</a> }</dd>
                 <dt class="col-5">Sire</dt>

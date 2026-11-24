@@ -7,7 +7,7 @@
 
 <h1>Dashboard</h1>
 
-@if (activeCount is null)
+@if (onFarmCount is null)
 {
     <p><em>Loading...</em></p>
 }
@@ -16,8 +16,8 @@ else
     <div class="row g-3 mb-4">
         <div class="col-sm-4">
             <div class="card"><div class="card-body">
-                <div class="text-muted">Active head</div>
-                <div class="fs-2">@activeCount</div>
+                <div class="text-muted">Head on farm</div>
+                <div class="fs-2">@onFarmCount</div>
             </div></div>
         </div>
         <div class="col-sm-4">
@@ -85,7 +85,7 @@ else
 }
 
 @code {
-    private int? activeCount;
+    private int? onFarmCount;
     private int paddockCount;
     private List<(Animal Animal, DateOnly Until)> withholding = [];
     private List<HealthRecord> recentHealth = [];
@@ -93,7 +93,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await using var db = await DbFactory.CreateDbContextAsync();
-        activeCount = await db.Animals.CountAsync(a => a.Status == AnimalStatus.Active);
+        onFarmCount = await db.Animals.CountAsync(a => a.Status.OnFarm);
         paddockCount = await db.Paddocks.CountAsync();
         recentHealth = await db.HealthRecords.Include(h => h.Animal)
             .OrderByDescending(h => h.Date).ThenByDescending(h => h.Id)

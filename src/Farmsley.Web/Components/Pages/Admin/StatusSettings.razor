@@ -1,0 +1,172 @@
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+
+@if (message is not null)
+{
+    <div class="alert @(messageIsError ? "alert-danger" : "alert-success")">@message</div>
+}
+
+@if (statuses is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table class="table table-sm" style="max-width: 40rem">
+        <thead><tr><th>Status</th><th>On farm?</th><th>Animals</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var s in statuses)
+            {
+                <tr>
+                    @if (editingId == s.Id)
+                    {
+                        <td><input class="form-control form-control-sm" @bind="editName" /></td>
+                        <td><input class="form-check-input" type="checkbox" title="On farm" @bind="editOnFarm" /></td>
+                        <td>@s.AnimalCount</td>
+                        <td class="text-nowrap">
+                            <button class="btn btn-primary btn-sm" @onclick="() => SaveEditAsync(s.Id)">Save</button>
+                            <button class="btn btn-link btn-sm" @onclick="() => editingId = null">Cancel</button>
+                        </td>
+                    }
+                    else
+                    {
+                        <td>@s.Name</td>
+                        <td>@(s.OnFarm ? "On farm" : "Off farm")</td>
+                        <td>@s.AnimalCount</td>
+                        <td class="text-nowrap">
+                            <button class="btn btn-link btn-sm" @onclick="() => StartEdit(s)">Edit</button>
+                            @if (s.AnimalCount == 0)
+                            {
+                                <button class="btn btn-link btn-sm text-danger" @onclick="() => DeleteAsync(s.Id)">Delete</button>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="form-text">
+        On-farm animals count in the dashboard, paddock head counts, withholding list and health records.
+        Setting an animal to an off-farm status moves it out of its paddock.
+        Statuses in use can't be deleted, and there must always be at least one on-farm status.
+    </p>
+
+    <div class="d-flex gap-2 align-items-center" style="max-width: 30rem">
+        <input class="form-control" placeholder="New status" @bind="newName" />
+        <div class="form-check text-nowrap">
+            <input class="form-check-input" type="checkbox" id="new-status-on-farm" @bind="newOnFarm" />
+            <label class="form-check-label" for="new-status-on-farm">On farm</label>
+        </div>
+        <button class="btn btn-primary" @onclick="AddAsync">Add</button>
+    </div>
+}
+
+@code {
+    private record StatusRow(int Id, string Name, bool OnFarm, int AnimalCount);
+
+    private List<StatusRow>? statuses;
+    private string newName = "";
+    private bool newOnFarm = true;
+    private int? editingId;
+    private string editName = "";
+    private bool editOnFarm;
+    private string? message;
+    private bool messageIsError;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        statuses = await db.Statuses
+            .OrderByDescending(s => s.OnFarm).ThenBy(s => s.Name)
+            .Select(s => new StatusRow(s.Id, s.Name, s.OnFarm, db.Animals.Count(a => a.StatusId == s.Id)))
+            .ToListAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        var name = newName.Trim();
+        if (!await ValidateNameAsync(name, excludeId: null)) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        db.Statuses.Add(new AnimalStatus { Name = name, OnFarm = newOnFarm });
+        await db.SaveChangesAsync();
+        newName = "";
+        newOnFarm = true;
+        ShowMessage($"Added {name}.", isError: false);
+        await LoadAsync();
+    }
+
+    private void StartEdit(StatusRow s)
+    {
+        editingId = s.Id;
+        editName = s.Name;
+        editOnFarm = s.OnFarm;
+    }
+
+    private async Task SaveEditAsync(int id)
+    {
+        var name = editName.Trim();
+        if (!await ValidateNameAsync(name, excludeId: id)) return;
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (!editOnFarm && !await db.Statuses.AnyAsync(s => s.OnFarm && s.Id != id))
+        {
+            ShowMessage("There must be at least one on-farm status.", isError: true);
+            return;
+        }
+        await db.Statuses.Where(s => s.Id == id)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.Name, name).SetProperty(s => s.OnFarm, editOnFarm));
+        editingId = null;
+        ShowMessage($"Saved {name}.", isError: false);
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        await using var db = await DbFactory.CreateDbContextAsync();
+        if (await db.Animals.AnyAsync(a => a.StatusId == id))
+        {
+            ShowMessage("That status is in use, so it can't be deleted.", isError: true);
+        }
+        else if (!await db.Statuses.AnyAsync(s => s.OnFarm && s.Id != id))
+        {
+            ShowMessage("There must be at least one on-farm status.", isError: true);
+        }
+        else
+        {
+            await db.Statuses.Where(s => s.Id == id).ExecuteDeleteAsync();
+            ShowMessage("Status deleted.", isError: false);
+        }
+        await LoadAsync();
+    }
+
+    private async Task<bool> ValidateNameAsync(string name, int? excludeId)
+    {
+        if (name.Length == 0)
+        {
+            ShowMessage("Enter a status name.", isError: true);
+            return false;
+        }
+        if (name.Length > 50)
+        {
+            ShowMessage("Status names can be at most 50 characters.", isError: true);
+            return false;
+        }
+        await using var db = await DbFactory.CreateDbContextAsync();
+        // SQLite compares case-sensitively, so check case-insensitively here to stop "sold" next to "Sold".
+        var lower = name.ToLower();
+        if (await db.Statuses.AnyAsync(s => s.Name.ToLower() == lower && s.Id != excludeId))
+        {
+            ShowMessage($"{name} is already in the list.", isError: true);
+            return false;
+        }
+        return true;
+    }
+
+    private void ShowMessage(string text, bool isError)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+}

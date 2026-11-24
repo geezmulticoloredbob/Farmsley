@@ -27,7 +27,7 @@ else
     <div class="row g-4">
         <div class="col-lg-5">
             <dl class="row">
-                <dt class="col-5">Status</dt><dd class="col-7">@animal.Status</dd>
+                <dt class="col-5">Status</dt><dd class="col-7">@animal.Status.Name <span class="text-muted small">(@(animal.Status.OnFarm ? "on farm" : "off farm"))</span></dd>
                 <dt class="col-5">Class</dt><dd class="col-7">@animal.ClassDisplay</dd>
                 <dt class="col-5">Breed</dt><dd class="col-7">@animal.Breed?.Name</dd>
                 <dt class="col-5">Born</dt><dd class="col-7">@animal.BirthDate?.ToString("d MMM yyyy")</dd>
@@ -126,6 +126,7 @@ else
             .Include(a => a.Dam)
             .Include(a => a.Sire)
             .Include(a => a.Breed)
+            .Include(a => a.Status)
             .Include(a => a.CurrentPaddock)
             .Include(a => a.HealthRecords)
             .Include(a => a.Movements).ThenInclude(m => m.FromPaddock)

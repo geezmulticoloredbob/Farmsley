@@ -30,13 +30,13 @@ public class HerdService(IDbContextFactory<ApplicationDbContext> dbFactory)
         await db.SaveChangesAsync();
     }
 
-    /// <summary>Active animals with a health record whose meat withholding period has not yet ended, soonest-clear first.</summary>
+    /// <summary>On-farm animals with a health record whose meat withholding period has not yet ended, soonest-clear first.</summary>
     public async Task<List<(Animal Animal, DateOnly Until)>> GetAnimalsInWithholdingAsync(DateOnly today)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var records = await db.HealthRecords
             .Include(h => h.Animal)
-            .Where(h => h.WithholdingDays > 0 && h.Animal.Status == AnimalStatus.Active)
+            .Where(h => h.WithholdingDays > 0 && h.Animal.Status.OnFarm)
             .ToListAsync();
 
         return records

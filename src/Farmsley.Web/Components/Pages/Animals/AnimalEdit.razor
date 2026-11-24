@@ -73,10 +73,10 @@ else
             </div>
             <div class="col-sm-4">
                 <label class="form-label">Status</label>
-                <InputSelect class="form-select" @bind-Value="animal.Status">
-                    @foreach (var s in Enum.GetValues<AnimalStatus>())
+                <InputSelect class="form-select" @bind-Value="animal.StatusId">
+                    @foreach (var s in statuses)
                     {
-                        <option value="@s">@s</option>
+                        <option value="@s.Id">@s.Name@(s.OnFarm ? "" : " (off farm)")</option>
                     }
                 </InputSelect>
             </div>
@@ -134,13 +134,17 @@ else
     private List<Animal> others = [];
     private List<Paddock> paddocks = [];
     private List<Breed> breeds = [];
+    private List<AnimalStatus> statuses = [];
     private int? startingPaddockId;
     private string? error;
 
     protected override async Task OnInitializedAsync()
     {
         await using var db = await DbFactory.CreateDbContextAsync();
-        animal = IsNew ? new Animal() : await db.Animals.FindAsync(Id);
+        // Without tracking, EF would link the animal to the loaded breed, status and parent objects,
+        // and those links would override the dropdown choices when the animal is saved.
+        db.ChangeTracker.QueryTrackingBehavior = QueryTrackingBehavior.NoTracking;
+        animal = IsNew ? new Animal() : await db.Animals.FirstOrDefaultAsync(a => a.Id == Id);
         if (animal is null)
         {
             Nav.NavigateTo("animals");
@@ -149,6 +153,9 @@ else
         others = await db.Animals.Where(a => a.Id != animal.Id).OrderBy(a => a.TagNumber).ToListAsync();
         paddocks = await db.Paddocks.OrderBy(p => p.Name).ToListAsync();
         breeds = await db.Breeds.OrderBy(b => b.Name).ToListAsync();
+        // On-farm statuses first, so a new animal starts on the first one (Active, unless an admin has changed the list).
+        statuses = await db.Statuses.OrderByDescending(s => s.OnFarm).ThenBy(s => s.Name).ToListAsync();
+        if (IsNew) animal.StatusId = statuses.FirstOrDefault()?.Id ?? 0;
     }
 
     private async Task SaveAsync()
@@ -163,14 +170,27 @@ else
             return;
         }
 
+        var status = statuses.SingleOrDefault(s => s.Id == animal.StatusId);
+        if (status is null)
+        {
+            error = "Choose a status. An admin can add statuses in Settings.";
+            return;
+        }
+
         // Paddock changes go through HerdService so they are logged as movements.
         if (IsNew) db.Animals.Add(animal);
         else db.Animals.Update(animal);
         await db.SaveChangesAsync();
 
-        if (IsNew && startingPaddockId is not null)
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        if (IsNew && status.OnFarm && startingPaddockId is not null)
         {
-            await Herd.MoveAsync([animal.Id], startingPaddockId, DateOnly.FromDateTime(DateTime.Today), "Added to herd");
+            await Herd.MoveAsync([animal.Id], startingPaddockId, today, "Added to herd");
+        }
+        else if (!status.OnFarm && animal.CurrentPaddockId is not null)
+        {
+            // An animal that has left the farm (sold, dead...) shouldn't still be counted in a paddock.
+            await Herd.MoveAsync([animal.Id], null, today, $"Status changed to {status.Name}");
         }
 
         Nav.NavigateTo($"animals/{animal.Id}");

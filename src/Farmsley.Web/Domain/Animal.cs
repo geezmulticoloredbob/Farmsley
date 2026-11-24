@@ -22,7 +22,8 @@ public class Animal
 
     public DateOnly? BirthDate { get; set; }
 
-    public AnimalStatus Status { get; set; } = AnimalStatus.Active;
+    public int StatusId { get; set; }
+    public AnimalStatus Status { get; set; } = null!;
 
     public int? DamId { get; set; }
     public Animal? Dam { get; set; }
@@ -59,12 +60,4 @@ public enum CalfType
     Heifer,
     Bull,
     Steer
-}
-
-public enum AnimalStatus
-{
-    Active,
-    Sold,
-    Dead,
-    Culled
 }

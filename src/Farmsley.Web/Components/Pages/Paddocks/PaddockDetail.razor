@@ -105,7 +105,7 @@ else
 
         animals = await db.Animals
             .Include(a => a.Breed)
-            .Where(a => a.CurrentPaddockId == Id && a.Status == AnimalStatus.Active)
+            .Where(a => a.CurrentPaddockId == Id && a.Status.OnFarm)
             .OrderBy(a => a.TagNumber).ToListAsync();
         otherPaddocks = await db.Paddocks.Where(p => p.Id != Id).OrderBy(p => p.Name).ToListAsync();
         moveToPaddockId = otherPaddocks.FirstOrDefault()?.Id;

@@ -48,7 +48,7 @@ else
                 <tr>
                     <td><a href="animals/@a.Id">@a.TagNumber</a></td>
                     <td>@a.Name</td>
-                    <td>@a.ClassDisplay</td>
+                    <td>@a.ClassDisplay @if (a.IsPregnant) { <span class="badge text-bg-info ms-1">Pregnant</span> }</td>
                     <td>@a.Breed?.Name</td>
                     <td>@a.BirthDate?.ToString("d MMM yyyy")</td>
                     <td>@a.CurrentPaddock?.Name</td>

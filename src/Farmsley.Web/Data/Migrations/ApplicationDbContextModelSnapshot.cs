@@ -112,6 +112,9 @@ namespace Farmsley.Web.Migrations
                     b.Property<int?>("DamId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsPregnant")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");

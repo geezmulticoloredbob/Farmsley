@@ -27,4 +27,15 @@ public class AnimalTests
     {
         Assert.Equal(expected, new Animal { Class = animalClass, CalfType = calfType }.ClassDisplay);
     }
+
+    [Theory]
+    [InlineData(AnimalClass.Cow, true)]
+    [InlineData(AnimalClass.Heifer, true)]
+    [InlineData(AnimalClass.Bull, false)]
+    [InlineData(AnimalClass.Steer, false)]
+    [InlineData(AnimalClass.Calf, false)]
+    public void CanBePregnant_OnlyCowsAndHeifers(AnimalClass animalClass, bool expected)
+    {
+        Assert.Equal(expected, new Animal { Class = animalClass }.CanBePregnant);
+    }
 }

@@ -4,7 +4,7 @@ A beef farm management app for the family farm, built with ASP.NET Core Blazor (
 
 ## Features (v0)
 
-- **Herd registry**: tag, name, class (with calf type), breed from an admin-managed list, birth date, optional purchase date, dam/sire, and status from an admin-managed list where each status is flagged on-farm or off-farm
+- **Herd registry**: tag, name, class (with calf type), pregnancy tick for cows and heifers, breed from an admin-managed list, birth date, optional purchase date, dam/sire, and status from an admin-managed list where each status is flagged on-farm or off-farm
 - **Paddocks & movements**: paddock list with headcount and stocking rate, single or bulk moves with full movement history
 - **Health & treatments**: vaccinations, drenches, treatments and vet visits for one animal or a whole paddock, with meat withholding periods tracked on the dashboard
 - **Admin settings**: manage the breeds and statuses lists; on-farm statuses decide which animals count in the dashboard, paddock head counts and health lists

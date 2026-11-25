@@ -17,6 +17,9 @@ public class Animal
     /// <summary>Only used when <see cref="Class"/> is Calf; null means not yet recorded.</summary>
     public CalfType? CalfType { get; set; }
 
+    /// <summary>Only used for cows and heifers (see <see cref="CanBePregnant"/>).</summary>
+    public bool IsPregnant { get; set; }
+
     public int? BreedId { get; set; }
     public Breed? Breed { get; set; }
 
@@ -45,6 +48,8 @@ public class Animal
     public List<Movement> Movements { get; set; } = [];
 
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? TagNumber : $"{TagNumber} ({Name})";
+
+    public bool CanBePregnant => Class is AnimalClass.Cow or AnimalClass.Heifer;
 
     public string ClassDisplay => Class == AnimalClass.Calf ? $"Calf – {CalfType?.ToString() ?? "?"}" : Class.ToString();
 }

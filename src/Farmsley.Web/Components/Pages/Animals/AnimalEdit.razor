@@ -54,6 +54,15 @@ else
                     </InputSelect>
                 </div>
             }
+            @if (animal.CanBePregnant)
+            {
+                <div class="col-sm-4 d-flex align-items-end">
+                    <div class="form-check mb-2">
+                        <InputCheckbox class="form-check-input" id="is-pregnant" @bind-Value="animal.IsPregnant" />
+                        <label class="form-check-label" for="is-pregnant">Pregnant</label>
+                    </div>
+                </div>
+            }
             <div class="col-sm-4">
                 <label class="form-label">Breed</label>
                 <InputSelect class="form-select" @bind-Value="animal.BreedId">
@@ -167,6 +176,7 @@ else
         await using var db = await DbFactory.CreateDbContextAsync();
         animal!.TagNumber = animal.TagNumber.Trim();
         if (animal.Class != AnimalClass.Calf) animal.CalfType = null;
+        if (!animal.CanBePregnant) animal.IsPregnant = false;
 
         if (await db.Animals.AnyAsync(a => a.TagNumber == animal.TagNumber && a.Id != animal.Id))
         {

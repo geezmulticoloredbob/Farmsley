@@ -59,7 +59,7 @@ else
                         <td><input type="checkbox" class="form-check-input" checked="@selected.Contains(a.Id)" @onchange="() => Toggle(a.Id)" /></td>
                         <td><a href="animals/@a.Id">@a.TagNumber</a></td>
                         <td>@a.Name</td>
-                        <td>@a.ClassDisplay</td>
+                        <td>@a.ClassDisplay @if (a.IsPregnant) { <span class="badge text-bg-info ms-1">Pregnant</span> }</td>
                         <td>@a.Breed?.Name</td>
                     </tr>
                 }

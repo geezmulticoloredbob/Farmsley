@@ -12,7 +12,7 @@ public class AnimalListTests : ComponentTestBase
         db.Statuses.Add(new AnimalStatus { Name = "Agisted", OnFarm = true });
         db.SaveChanges();
         db.Animals.AddRange(
-            new Animal { TagNumber = "A1", Class = AnimalClass.Cow, StatusId = Database.StatusId("Active") },
+            new Animal { TagNumber = "A1", Class = AnimalClass.Cow, IsPregnant = true, StatusId = Database.StatusId("Active") },
             new Animal { TagNumber = "G1", Class = AnimalClass.Cow, StatusId = Database.StatusId("Agisted") },
             new Animal { TagNumber = "S1", Class = AnimalClass.Steer, StatusId = Database.StatusId("Sold") });
         db.SaveChanges();
@@ -44,6 +44,15 @@ public class AnimalListTests : ComponentTestBase
         cut.Find("select").Change(Database.StatusId("Agisted").ToString());
 
         Assert.Equal(["G1"], Tags(cut));
+    }
+
+    [Fact]
+    public void PregnantAnimals_AreBadged()
+    {
+        var rows = Render<AnimalList>().FindAll("tbody tr");
+
+        Assert.Contains("Pregnant", rows.Single(r => r.TextContent.Contains("A1")).TextContent);
+        Assert.DoesNotContain("Pregnant", rows.Single(r => r.TextContent.Contains("G1")).TextContent);
     }
 
     private static IEnumerable<string> Tags(IRenderedComponent<AnimalList> cut) =>

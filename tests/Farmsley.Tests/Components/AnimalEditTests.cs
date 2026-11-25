@@ -217,6 +217,50 @@ public class AnimalEditTests : ComponentTestBase
         Assert.Contains(message, cut.Markup);
     }
 
+    [Fact]
+    public void PregnantTickBox_AppearsOnlyForCowsAndHeifers()
+    {
+        var cut = Render<AnimalEdit>();
+
+        foreach (var (animalClass, shown) in new[] { (AnimalClass.Cow, true), (AnimalClass.Heifer, true), (AnimalClass.Bull, false), (AnimalClass.Steer, false), (AnimalClass.Calf, false) })
+        {
+            ClassSelect(cut).Change(animalClass.ToString());
+            Assert.Equal(shown, cut.FindAll("#is-pregnant").Count == 1);
+        }
+    }
+
+    [Fact]
+    public void Save_PregnantHeifer_StoresTheTick()
+    {
+        var cut = Render<AnimalEdit>();
+
+        cut.Find("input.form-control").Change("H1");
+        ClassSelect(cut).Change(nameof(AnimalClass.Heifer));
+        cut.Find("#is-pregnant").Change(true);
+        cut.Find("form").Submit();
+
+        Assert.True(Db().Animals.Single().IsPregnant);
+    }
+
+    [Fact]
+    public void Save_ClearsPregnancyWhenNoLongerACowOrHeifer()
+    {
+        int id;
+        using (var db = Db())
+        {
+            var cow = new Animal { TagNumber = "A1", Class = AnimalClass.Cow, IsPregnant = true, StatusId = Database.StatusId("Active") };
+            db.Animals.Add(cow);
+            db.SaveChanges();
+            id = cow.Id;
+        }
+        var cut = Render<AnimalEdit>(p => p.Add(x => x.Id, id));
+
+        ClassSelect(cut).Change(nameof(AnimalClass.Steer));
+        cut.Find("form").Submit();
+
+        Assert.False(Db().Animals.Single().IsPregnant);
+    }
+
     private static AngleSharp.Dom.IElement PurchaseDateInput(IRenderedComponent<AnimalEdit> cut) =>
         cut.Find("label:contains('Purchase date') + input");
 

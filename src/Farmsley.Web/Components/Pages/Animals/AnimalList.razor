@@ -1,6 +1,7 @@
 @page "/animals"
 @attribute [Authorize]
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager Nav
 
 <PageTitle>Herd</PageTitle>
 
@@ -9,15 +10,16 @@
     <a class="btn btn-primary" href="animals/new">Add animal</a>
 </div>
 
-<div class="row g-2 mb-3">
-    <div class="col-sm-6">
-        <input class="form-control" placeholder="Search tag, name or breed" @bind="search" @bind:event="oninput" />
+<div class="row g-2 mb-2">
+    <div class="col-md-6">
+        <input class="form-control" placeholder="Search tag, name or breed" aria-label="Search"
+               @bind="search" @bind:event="oninput" @onchange="SyncUrl" />
     </div>
-    <div class="col-sm-3">
-        <select class="form-select" @bind="statusFilter">
+    <div class="col-sm-6 col-md-3">
+        <select class="form-select" aria-label="Status" @bind="statusFilter" @bind:after="SyncUrl">
             <option value="@OnFarm">On farm</option>
             <option value="@OffFarm">Off farm</option>
-            <option value="">All animals</option>
+            <option value="@AllStatuses">All statuses</option>
             <optgroup label="Status">
                 @foreach (var s in statuses)
                 {
@@ -25,6 +27,53 @@
                 }
             </optgroup>
         </select>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <select class="form-select" aria-label="Class" @bind="classFilter" @bind:after="SyncUrl">
+            <option value="">All classes</option>
+            @foreach (var c in Enum.GetValues<AnimalClass>())
+            {
+                <option value="@c">@(c == AnimalClass.Calf ? "Calf (any)" : c.ToString())</option>
+            }
+            <optgroup label="Calves">
+                @foreach (var t in Enum.GetValues<CalfType>())
+                {
+                    <option value="@($"{AnimalClass.Calf}:{t}")">Calf – @t</option>
+                }
+            </optgroup>
+        </select>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <select class="form-select" aria-label="Breed" @bind="breedFilter" @bind:after="SyncUrl">
+            <option value="">All breeds</option>
+            <option value="@None">Breed not recorded</option>
+            @foreach (var b in breeds)
+            {
+                <option value="@b.Id">@b.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-md-3">
+        <select class="form-select" aria-label="Paddock" @bind="paddockFilter" @bind:after="SyncUrl">
+            <option value="">All paddocks</option>
+            <option value="@None">Not in a paddock</option>
+            @foreach (var p in paddocks)
+            {
+                <option value="@p.Id">@p.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-md-3 d-flex align-items-center">
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="pregnant-only" @bind="pregnantOnly" @bind:after="SyncUrl" />
+            <label class="form-check-label" for="pregnant-only">Pregnant only</label>
+        </div>
+    </div>
+    <div class="col-sm-6 col-md-3 d-flex align-items-center">
+        @if (IsFiltered)
+        {
+            <button class="btn btn-link px-0" @onclick="ClearFilters">Clear filters</button>
+        }
     </div>
 </div>
 
@@ -63,32 +112,102 @@ else
 @code {
     private const string OnFarm = "on-farm";
     private const string OffFarm = "off-farm";
+    private const string AllStatuses = "all";
+    private const string None = "none";
+
+    // Filters are read from the address once, then written back as they change,
+    // so going back to the herd from an animal returns to the same filtered list.
+    [SupplyParameterFromQuery(Name = "q")] public string? SearchQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "status")] public string? StatusQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "class")] public string? ClassQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "breed")] public string? BreedQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "paddock")] public string? PaddockQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "pregnant")] public bool PregnantQuery { get; set; }
 
     private List<Animal>? animals;
     private List<AnimalStatus> statuses = [];
+    private List<Breed> breeds = [];
+    private List<Paddock> paddocks = [];
+
     private string search = "";
-    // "on-farm", "off-farm", "" for everything, or a single status id.
+    // "on-farm", "off-farm", "all", or a single status id.
     private string statusFilter = OnFarm;
+    // "" for everything, a class such as "Cow", or "Calf:Heifer" for one calf type.
+    private string classFilter = "";
+    // "" for everything, "none" for not recorded, or an id.
+    private string breedFilter = "";
+    private string paddockFilter = "";
+    private bool pregnantOnly;
+
+    private bool IsFiltered => search != "" || statusFilter != OnFarm || classFilter != "" || breedFilter != "" || paddockFilter != "" || pregnantOnly;
 
     // The herd is small enough to filter in memory, which keeps typing in the search box responsive.
     private List<Animal> Filtered => animals!
         .Where(a => statusFilter switch
         {
-            "" => true,
+            AllStatuses => true,
             OnFarm => a.Status.OnFarm,
             OffFarm => !a.Status.OnFarm,
             _ => a.StatusId.ToString() == statusFilter
         })
+        .Where(a => classFilter == ""
+            || a.Class.ToString() == classFilter
+            || $"{a.Class}:{a.CalfType}" == classFilter)
+        .Where(a => Matches(breedFilter, a.BreedId))
+        .Where(a => Matches(paddockFilter, a.CurrentPaddockId))
+        .Where(a => !pregnantOnly || a.IsPregnant)
         .Where(a => search == ""
             || a.TagNumber.Contains(search, StringComparison.OrdinalIgnoreCase)
             || (a.Name?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
             || (a.Breed?.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false))
         .ToList();
 
+    private static bool Matches(string filter, int? id) => filter switch
+    {
+        "" => true,
+        None => id is null,
+        _ => id?.ToString() == filter
+    };
+
     protected override async Task OnInitializedAsync()
     {
+        search = SearchQuery ?? "";
+        statusFilter = StatusQuery ?? OnFarm;
+        classFilter = ClassQuery ?? "";
+        breedFilter = BreedQuery ?? "";
+        paddockFilter = PaddockQuery ?? "";
+        pregnantOnly = PregnantQuery;
+
         await using var db = await DbFactory.CreateDbContextAsync();
         animals = await db.Animals.Include(a => a.Breed).Include(a => a.Status).Include(a => a.CurrentPaddock).OrderBy(a => a.TagNumber).ToListAsync();
         statuses = await db.Statuses.OrderByDescending(s => s.OnFarm).ThenBy(s => s.Name).ToListAsync();
+        breeds = await db.Breeds.OrderBy(b => b.Name).ToListAsync();
+        paddocks = await db.Paddocks.OrderBy(p => p.Name).ToListAsync();
     }
+
+    private void ClearFilters()
+    {
+        search = "";
+        statusFilter = OnFarm;
+        classFilter = breedFilter = paddockFilter = "";
+        pregnantOnly = false;
+        SyncUrl();
+    }
+
+    private void SyncUrl()
+    {
+        // Defaults are left out so the plain /animals address stays clean.
+        var uri = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["q"] = NullIfEmpty(search.Trim()),
+            ["status"] = statusFilter == OnFarm ? null : statusFilter,
+            ["class"] = NullIfEmpty(classFilter),
+            ["breed"] = NullIfEmpty(breedFilter),
+            ["paddock"] = NullIfEmpty(paddockFilter),
+            ["pregnant"] = pregnantOnly ? "true" : null,
+        });
+        Nav.NavigateTo(uri, replace: true);
+    }
+
+    private static string? NullIfEmpty(string value) => value == "" ? null : value;
 }

@@ -2,102 +2,210 @@
 @attribute [Authorize]
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
 @inject HerdService Herd
+@inject DashboardItems Dashboard
 
 <PageTitle>Dashboard</PageTitle>
 
-<h1>Dashboard</h1>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Dashboard</h1>
+    <AuthorizeView Roles="@Roles.Admin">
+        <a class="btn btn-link" href="admin/settings#dashboard">Choose what's shown</a>
+    </AuthorizeView>
+</div>
 
-@if (onFarmCount is null)
+@if (shown is null)
 {
     <p><em>Loading...</em></p>
+}
+else if (shown.Count == 0)
+{
+    <p class="text-muted">Nothing is chosen for the dashboard yet. An admin can pick items in Settings.</p>
 }
 else
 {
     <div class="row g-3 mb-4">
-        <div class="col-sm-4">
-            <div class="card"><div class="card-body">
-                <div class="text-muted">Head on farm</div>
-                <div class="fs-2">@onFarmCount</div>
-            </div></div>
-        </div>
-        <div class="col-sm-4">
-            <div class="card"><div class="card-body">
-                <div class="text-muted">Paddocks</div>
-                <div class="fs-2">@paddockCount</div>
-            </div></div>
-        </div>
-        <div class="col-sm-4">
-            <div class="card"><div class="card-body">
-                <div class="text-muted">In withholding</div>
-                <div class="fs-2 @(withholding.Count > 0 ? "text-danger" : "")">@withholding.Count</div>
-            </div></div>
-        </div>
+        @foreach (var item in shown.Where(i => i.Kind == DashboardItemKind.Card))
+        {
+            <div class="col-sm-6 col-lg-4" data-item="@item.Key">
+                <div class="card h-100"><div class="card-body">
+                    <div class="text-muted">@item.Title</div>
+                    @switch (item.Key)
+                    {
+                        case DashboardItems.HeadOnFarm:
+                            <div class="fs-2">@onFarmCount</div>
+                            break;
+                        case DashboardItems.Paddocks:
+                            <div class="fs-2">@paddockCount</div>
+                            break;
+                        case DashboardItems.InWithholding:
+                            <div class="fs-2 @(withholding.Count > 0 ? "text-danger" : "")">@withholding.Count</div>
+                            break;
+                        case DashboardItems.Pregnant:
+                            <div class="fs-2">@pregnantCount</div>
+                            break;
+                        case DashboardItems.NotInPaddock:
+                            <div class="fs-2 @(notInPaddockCount > 0 ? "text-warning" : "")">@notInPaddockCount</div>
+                            break;
+                        case DashboardItems.HealthLast30Days:
+                            <div class="fs-2">@healthLast30Days</div>
+                            break;
+                        case DashboardItems.MovementsLast30Days:
+                            <div class="fs-2">@movementsLast30Days</div>
+                            break;
+                        case DashboardItems.HeadByClass:
+                            @if (byClass.Count == 0)
+                            {
+                                <div class="fs-2">0</div>
+                            }
+                            else
+                            {
+                                <table class="table table-sm mb-0 mt-1">
+                                    @foreach (var (animalClass, count) in byClass)
+                                    {
+                                        <tr><td>@animalClass</td><td class="text-end">@count</td></tr>
+                                    }
+                                </table>
+                            }
+                            break;
+                    }
+                </div></div>
+            </div>
+        }
     </div>
 
     <div class="row g-4">
-        <div class="col-lg-6">
-            <h4>Withholding — do not sell</h4>
-            @if (withholding.Count == 0)
-            {
-                <p class="text-muted">No animals currently in a withholding period.</p>
-            }
-            else
-            {
-                <table class="table table-sm">
-                    <thead><tr><th>Animal</th><th>Clear on</th></tr></thead>
-                    <tbody>
-                        @foreach (var (animal, until) in withholding)
+        @foreach (var item in shown.Where(i => i.Kind == DashboardItemKind.List))
+        {
+            <div class="col-lg-6" data-item="@item.Key">
+                <h4>@item.Title</h4>
+                @switch (item.Key)
+                {
+                    case DashboardItems.WithholdingList:
+                        @if (withholding.Count == 0)
                         {
-                            <tr>
-                                <td><a href="animals/@animal.Id">@animal.DisplayName</a></td>
-                                <td>@until.ToString("d MMM yyyy")</td>
-                            </tr>
+                            <p class="text-muted">No animals currently in a withholding period.</p>
                         }
-                    </tbody>
-                </table>
-            }
-        </div>
-        <div class="col-lg-6">
-            <h4>Recent health records</h4>
-            @if (recentHealth.Count == 0)
-            {
-                <p class="text-muted">Nothing recorded yet. <a href="health/new">Add a record</a>.</p>
-            }
-            else
-            {
-                <table class="table table-sm">
-                    <thead><tr><th>Date</th><th>Animal</th><th>Type</th><th>Product</th></tr></thead>
-                    <tbody>
-                        @foreach (var h in recentHealth)
+                        else
                         {
-                            <tr>
-                                <td>@h.Date.ToString("d MMM")</td>
-                                <td><a href="animals/@h.AnimalId">@h.Animal.TagNumber</a></td>
-                                <td>@h.Type</td>
-                                <td>@h.Product</td>
-                            </tr>
+                            <table class="table table-sm">
+                                <thead><tr><th>Animal</th><th>Clear on</th></tr></thead>
+                                <tbody>
+                                    @foreach (var (animal, until) in withholding)
+                                    {
+                                        <tr>
+                                            <td><a href="animals/@animal.Id">@animal.DisplayName</a></td>
+                                            <td>@until.ToString("d MMM yyyy")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
                         }
-                    </tbody>
-                </table>
-            }
-        </div>
+                        break;
+                    case DashboardItems.RecentHealth:
+                        @if (recentHealth.Count == 0)
+                        {
+                            <p class="text-muted">Nothing recorded yet. <a href="health/new">Add a record</a>.</p>
+                        }
+                        else
+                        {
+                            <table class="table table-sm">
+                                <thead><tr><th>Date</th><th>Animal</th><th>Type</th><th>Product</th></tr></thead>
+                                <tbody>
+                                    @foreach (var h in recentHealth)
+                                    {
+                                        <tr>
+                                            <td>@h.Date.ToString("d MMM")</td>
+                                            <td><a href="animals/@h.AnimalId">@h.Animal.TagNumber</a></td>
+                                            <td>@h.Type</td>
+                                            <td>@h.Product</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                        break;
+                    case DashboardItems.RecentMovements:
+                        @if (recentMovements.Count == 0)
+                        {
+                            <p class="text-muted">No movements recorded yet.</p>
+                        }
+                        else
+                        {
+                            <table class="table table-sm">
+                                <thead><tr><th>Date</th><th>Animal</th><th>From</th><th>To</th></tr></thead>
+                                <tbody>
+                                    @foreach (var m in recentMovements)
+                                    {
+                                        <tr>
+                                            <td>@m.Date.ToString("d MMM")</td>
+                                            <td><a href="animals/@m.AnimalId">@m.Animal.TagNumber</a></td>
+                                            <td>@(m.FromPaddock?.Name ?? "Off farm")</td>
+                                            <td>@(m.ToPaddock?.Name ?? "Off farm")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                        break;
+                }
+            </div>
+        }
     </div>
 }
 
 @code {
-    private int? onFarmCount;
+    private List<DashboardItem>? shown;
+    private int onFarmCount;
     private int paddockCount;
+    private int pregnantCount;
+    private int notInPaddockCount;
+    private int healthLast30Days;
+    private int movementsLast30Days;
+    private List<(AnimalClass Class, int Count)> byClass = [];
     private List<(Animal Animal, DateOnly Until)> withholding = [];
     private List<HealthRecord> recentHealth = [];
+    private List<Movement> recentMovements = [];
 
     protected override async Task OnInitializedAsync()
     {
+        var layout = await Dashboard.GetLayoutAsync();
+        var items = layout.Where(e => e.Visible).Select(e => e.Item).ToList();
+        var keys = items.Select(i => i.Key).ToHashSet();
+
+        // Only run the queries for items that are actually shown.
         await using var db = await DbFactory.CreateDbContextAsync();
-        onFarmCount = await db.Animals.CountAsync(a => a.Status.OnFarm);
-        paddockCount = await db.Paddocks.CountAsync();
-        recentHealth = await db.HealthRecords.Include(h => h.Animal)
-            .OrderByDescending(h => h.Date).ThenByDescending(h => h.Id)
-            .Take(10).ToListAsync();
-        withholding = await Herd.GetAnimalsInWithholdingAsync(DateOnly.FromDateTime(DateTime.Today));
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var since = today.AddDays(-30);
+        var onFarm = db.Animals.Where(a => a.Status.OnFarm);
+
+        if (keys.Contains(DashboardItems.HeadOnFarm)) onFarmCount = await onFarm.CountAsync();
+        if (keys.Contains(DashboardItems.Paddocks)) paddockCount = await db.Paddocks.CountAsync();
+        if (keys.Contains(DashboardItems.Pregnant)) pregnantCount = await onFarm.CountAsync(a => a.IsPregnant);
+        if (keys.Contains(DashboardItems.NotInPaddock)) notInPaddockCount = await onFarm.CountAsync(a => a.CurrentPaddockId == null);
+        if (keys.Contains(DashboardItems.HealthLast30Days)) healthLast30Days = await db.HealthRecords.CountAsync(h => h.Date >= since);
+        if (keys.Contains(DashboardItems.MovementsLast30Days)) movementsLast30Days = await db.Movements.CountAsync(m => m.Date >= since);
+        if (keys.Contains(DashboardItems.HeadByClass))
+        {
+            var counts = await onFarm.GroupBy(a => a.Class).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
+            byClass = counts.OrderBy(c => c.Key).Select(c => (c.Key, c.Count)).ToList();
+        }
+        if (keys.Contains(DashboardItems.InWithholding) || keys.Contains(DashboardItems.WithholdingList))
+        {
+            withholding = await Herd.GetAnimalsInWithholdingAsync(today);
+        }
+        if (keys.Contains(DashboardItems.RecentHealth))
+        {
+            recentHealth = await db.HealthRecords.Include(h => h.Animal)
+                .OrderByDescending(h => h.Date).ThenByDescending(h => h.Id)
+                .Take(10).ToListAsync();
+        }
+        if (keys.Contains(DashboardItems.RecentMovements))
+        {
+            recentMovements = await db.Movements.Include(m => m.Animal).Include(m => m.FromPaddock).Include(m => m.ToPaddock)
+                .OrderByDescending(m => m.Date).ThenByDescending(m => m.Id)
+                .Take(10).ToListAsync();
+        }
+
+        shown = items;
     }
 }

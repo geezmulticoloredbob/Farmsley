@@ -43,6 +43,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 
 builder.Services.AddScoped<HerdService>();
+builder.Services.AddScoped<DashboardItems>();
 
 var app = builder.Build();
 

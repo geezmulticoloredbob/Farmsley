@@ -14,6 +14,7 @@ public abstract class ComponentTestBase : BunitContext
     {
         Services.AddSingleton(Database.Factory);
         Services.AddScoped<HerdService>();
+        Services.AddScoped<DashboardItems>();
         Auth = AddAuthorization();
         Auth.SetAuthorized("member@farmsley.test");
     }

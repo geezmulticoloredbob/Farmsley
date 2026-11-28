@@ -195,6 +195,23 @@ namespace Farmsley.Web.Migrations
                     b.ToTable("Breeds");
                 });
 
+            modelBuilder.Entity("Farmsley.Web.Domain.DashboardItemSetting", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Visible")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("DashboardItemSettings");
+                });
+
             modelBuilder.Entity("Farmsley.Web.Domain.HealthRecord", b =>
                 {
                     b.Property<int>("Id")

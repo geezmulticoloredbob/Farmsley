@@ -1,0 +1,82 @@
+@inject DashboardItems Dashboard
+
+@if (message is not null)
+{
+    <div class="alert alert-success">@message</div>
+}
+
+@if (layout is null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    @foreach (var kind in Enum.GetValues<DashboardItemKind>())
+    {
+        var group = layout.Where(e => e.Item.Kind == kind).ToList();
+        <h6 class="mt-3">@(kind == DashboardItemKind.Card ? "Cards (top row)" : "Lists (below the cards)")</h6>
+        <table class="table table-sm" style="max-width: 40rem">
+            <tbody>
+                @for (var i = 0; i < group.Count; i++)
+                {
+                    var entry = group[i];
+                    var first = i == 0;
+                    var last = i == group.Count - 1;
+                    <tr data-item="@entry.Item.Key">
+                        <td style="width: 2rem">
+                            <input class="form-check-input" type="checkbox" id="show-@entry.Item.Key" checked="@entry.Visible"
+                                   @onchange="e => SetVisibleAsync(entry, (bool)e.Value!)" />
+                        </td>
+                        <td><label class="form-check-label" for="show-@entry.Item.Key">@entry.Item.Title</label></td>
+                        <td class="text-end text-nowrap">
+                            <button class="btn btn-link btn-sm" disabled="@first" title="Move up" @onclick="() => MoveAsync(entry, -1)">↑ Up</button>
+                            <button class="btn btn-link btn-sm" disabled="@last" title="Move down" @onclick="() => MoveAsync(entry, +1)">↓ Down</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    <p class="form-text">Changes apply straight away for everyone.</p>
+    <button class="btn btn-outline-secondary btn-sm" @onclick="ResetAsync">Reset to default</button>
+}
+
+@code {
+    private List<DashboardLayoutEntry>? layout;
+    private string? message;
+
+    protected override async Task OnInitializedAsync() => layout = await Dashboard.GetLayoutAsync();
+
+    private async Task SetVisibleAsync(DashboardLayoutEntry entry, bool visible)
+    {
+        layout![layout.IndexOf(entry)] = entry with { Visible = visible };
+        await SaveAsync($"{entry.Item.Title} {(visible ? "shown" : "hidden")}.");
+    }
+
+    private async Task MoveAsync(DashboardLayoutEntry entry, int direction)
+    {
+        // Swap with the nearest item of the same kind, since cards and lists are ordered separately.
+        var index = layout!.IndexOf(entry);
+        var other = direction < 0
+            ? layout.Take(index).LastOrDefault(e => e.Item.Kind == entry.Item.Kind)
+            : layout.Skip(index + 1).FirstOrDefault(e => e.Item.Kind == entry.Item.Kind);
+        if (other is null) return;
+
+        var otherIndex = layout.IndexOf(other);
+        (layout[index], layout[otherIndex]) = (other, entry);
+        await SaveAsync($"Moved {entry.Item.Title} {(direction < 0 ? "up" : "down")}.");
+    }
+
+    private async Task SaveAsync(string text)
+    {
+        await Dashboard.SaveLayoutAsync(layout!);
+        message = text;
+    }
+
+    private async Task ResetAsync()
+    {
+        await Dashboard.ResetAsync();
+        layout = await Dashboard.GetLayoutAsync();
+        message = "Dashboard reset to the default.";
+    }
+}

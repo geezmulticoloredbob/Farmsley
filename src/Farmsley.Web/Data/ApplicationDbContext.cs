@@ -9,6 +9,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Animal> Animals => Set<Animal>();
     public DbSet<Breed> Breeds => Set<Breed>();
     public DbSet<AnimalStatus> Statuses => Set<AnimalStatus>();
+    public DbSet<DashboardItemSetting> DashboardItemSettings => Set<DashboardItemSetting>();
     public DbSet<Paddock> Paddocks => Set<Paddock>();
     public DbSet<Movement> Movements => Set<Movement>();
     public DbSet<HealthRecord> HealthRecords => Set<HealthRecord>();

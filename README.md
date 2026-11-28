@@ -7,7 +7,7 @@ A beef farm management app for the family farm, built with ASP.NET Core Blazor (
 - **Herd registry**: tag, name, class (with calf type), pregnancy tick for cows and heifers, breed from an admin-managed list, birth date, optional purchase date, dam/sire, and status from an admin-managed list where each status is flagged on-farm or off-farm
 - **Paddocks & movements**: paddock list with headcount and stocking rate, single or bulk moves with full movement history
 - **Health & treatments**: vaccinations, drenches, treatments and vet visits for one animal or a whole paddock, with meat withholding periods tracked on the dashboard
-- **Admin settings**: manage the breeds and statuses lists; on-farm statuses decide which animals count in the dashboard, paddock head counts and health lists
+- **Admin settings**: choose which cards and lists the dashboard shows and in what order; manage the breeds and statuses lists; on-farm statuses decide which animals count in the dashboard, paddock head counts and health lists
 
 ## Running locally
 
@@ -55,7 +55,7 @@ dotnet ef migrations add <Name> -o Data/Migrations
 
 ## Layout
 
-- `src/Farmsley.Web/Domain`: entities (Animal, Breed, AnimalStatus, Paddock, Movement, HealthRecord)
+- `src/Farmsley.Web/Domain`: entities (Animal, Breed, AnimalStatus, DashboardItemSetting, Paddock, Movement, HealthRecord)
 - `src/Farmsley.Web/Data`: EF Core DbContext and migrations
 - `src/Farmsley.Web/Services`: herd operations (moves, withholding)
 - `src/Farmsley.Web/Components/Pages`: Blazor pages

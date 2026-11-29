@@ -41,3 +41,13 @@ public enum HealthRecordType
     VetVisit,
     Other
 }
+
+public static class HealthRecordTypeExtensions
+{
+    /// <summary>The type as people write it, e.g. "Vet visit" rather than "VetVisit".</summary>
+    public static string DisplayName(this HealthRecordType type) => type switch
+    {
+        HealthRecordType.VetVisit => "Vet visit",
+        _ => type.ToString()
+    };
+}

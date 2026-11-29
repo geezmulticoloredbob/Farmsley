@@ -31,4 +31,12 @@ public class HealthRecordTests
 
         Assert.False(record.IsInWithholding(TreatedOn));
     }
+
+    [Theory]
+    [InlineData(HealthRecordType.VetVisit, "Vet visit")]
+    [InlineData(HealthRecordType.Drench, "Drench")]
+    public void Type_HasAFriendlyName(HealthRecordType type, string expected)
+    {
+        Assert.Equal(expected, type.DisplayName());
+    }
 }

@@ -51,7 +51,8 @@ public class Animal
 
     public bool CanBePregnant => Class is AnimalClass.Cow or AnimalClass.Heifer;
 
-    public string ClassDisplay => Class == AnimalClass.Calf ? $"Calf – {CalfType?.ToString() ?? "?"}" : Class.ToString();
+    /// <summary>"Calf – Heifer" for calves with a known type, otherwise just the class.</summary>
+    public string ClassDisplay => Class == AnimalClass.Calf && CalfType is not null ? $"Calf – {CalfType}" : Class.ToString();
 }
 
 public enum AnimalClass

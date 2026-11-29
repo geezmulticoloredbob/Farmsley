@@ -27,7 +27,7 @@ else
             {
                 var isSelf = u.Id == currentUserId;
                 <tr>
-                    <td>@u.Email @if (isSelf) { <span class="badge bg-secondary">you</span> }</td>
+                    <td>@u.Email @if (isSelf) { <span class="badge bg-secondary ms-1">you</span> }</td>
                     <td>
                         @(adminIds.Contains(u.Id) ? "Admin" : "Member")
                         @if (!isSelf)

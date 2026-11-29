@@ -44,9 +44,18 @@ export function create(element, dotnet, options) {
         layer.on('pm:edit', report);
     };
 
-    for (const p of options.paddocks) {
-        if (!p.boundary) continue;
-        const layer = L.geoJSON(JSON.parse(p.boundary)).getLayers()[0];
+    const drawn = options.paddocks
+        .filter(p => p.boundary)
+        .map(p => ({ p, layer: L.geoJSON(JSON.parse(p.boundary)).getLayers()[0] }));
+
+    // Leaflet can't add outlines to a map that has no position yet, so set the view first:
+    // the paddock being edited, else every drawn paddock, else all of Australia.
+    const focus = drawn.find(d => d.p.id === editId)?.layer
+        ?? (drawn.length ? L.featureGroup(drawn.map(d => d.layer)) : null);
+    if (focus) map.fitBounds(focus.getBounds(), { padding: [20, 20], maxZoom: 17 });
+    else map.setView(australia.center, australia.zoom);
+
+    for (const { p, layer } of drawn) {
         if (p.id === editId) {
             layer.addTo(map);
             makeEditable(layer);
@@ -63,13 +72,6 @@ export function create(element, dotnet, options) {
         makeEditable(e.layer);
         report();
     });
-
-    const fit = () => {
-        const target = editing ?? (others.getLayers().length ? others : null);
-        if (target) map.fitBounds(target.getBounds(), { padding: [20, 20], maxZoom: 17 });
-        else map.setView(australia.center, australia.zoom);
-    };
-    fit();
 
     return {
         /** Starts drawing a new outline for the paddock being edited (replacing any existing one). */

@@ -29,7 +29,7 @@ else
                 <tr class="@(h.IsInWithholding(today) ? "table-danger" : "")">
                     <td>@h.Date.ToString("d MMM yyyy")</td>
                     <td><a href="animals/@h.AnimalId">@h.Animal.TagNumber</a></td>
-                    <td>@h.Type</td>
+                    <td>@h.Type.DisplayName()</td>
                     <td>@h.Product</td>
                     <td>@h.Dose</td>
                     <td>@h.AdministeredBy</td>

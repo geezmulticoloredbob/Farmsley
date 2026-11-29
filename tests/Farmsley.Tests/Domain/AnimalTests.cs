@@ -20,7 +20,7 @@ public class AnimalTests
     [Theory]
     [InlineData(AnimalClass.Cow, null, "Cow")]
     [InlineData(AnimalClass.Steer, null, "Steer")]
-    [InlineData(AnimalClass.Calf, null, "Calf – ?")]
+    [InlineData(AnimalClass.Calf, null, "Calf")]
     [InlineData(AnimalClass.Calf, CalfType.Heifer, "Calf – Heifer")]
     [InlineData(AnimalClass.Calf, CalfType.Steer, "Calf – Steer")]
     public void ClassDisplay_ShowsCalfType(AnimalClass animalClass, CalfType? calfType, string expected)

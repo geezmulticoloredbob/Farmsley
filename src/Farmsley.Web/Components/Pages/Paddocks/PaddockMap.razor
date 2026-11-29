@@ -1,0 +1,69 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* The map is drawn in the browser once the page is interactive; before then this is just an empty box. *@
+<div @ref="element" class="paddock-map rounded border" style="height: @Height"></div>
+
+@code {
+    public record Item(int Id, string Name, string? Boundary);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Paddocks { get; set; } = [];
+
+    /// <summary>The paddock whose outline can be drawn and edited; null shows every paddock read-only.</summary>
+    [Parameter] public int? EditId { get; set; }
+
+    /// <summary>Raised with the new GeoJSON outline, or null when it is removed.</summary>
+    [Parameter] public EventCallback<string?> BoundaryChanged { get; set; }
+
+    [Parameter] public EventCallback<int> PaddockClicked { get; set; }
+
+    [Parameter] public string Height { get; set; } = "400px";
+
+    private ElementReference element;
+    private IJSObjectReference? module;
+    private IJSObjectReference? map;
+    private DotNetObjectReference<PaddockMap>? self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        self = DotNetObjectReference.Create(this);
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/paddockMap.js");
+        map = await module.InvokeAsync<IJSObjectReference>("create", element, self,
+            new { paddocks = Paddocks.Select(p => new { id = p.Id, name = p.Name, boundary = p.Boundary }), editId = EditId });
+    }
+
+    public async Task StartDrawingAsync()
+    {
+        if (map is not null) await map.InvokeVoidAsync("startDrawing");
+    }
+
+    public async Task ClearAsync()
+    {
+        if (map is not null) await map.InvokeVoidAsync("clear");
+    }
+
+    [JSInvokable]
+    public Task OnBoundaryChanged(string? geoJson) => BoundaryChanged.InvokeAsync(geoJson);
+
+    [JSInvokable]
+    public Task OnPaddockClicked(int id) => PaddockClicked.InvokeAsync(id);
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (map is not null)
+            {
+                await map.InvokeVoidAsync("destroy");
+                await map.DisposeAsync();
+            }
+            if (module is not null) await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser has gone away; there is nothing left to clean up.
+        }
+        self?.Dispose();
+    }
+}

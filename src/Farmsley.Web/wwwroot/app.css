@@ -58,3 +58,16 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* Paddock names drawn on the map. */
+.leaflet-tooltip.paddock-label {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: #fff;
+    font-weight: 600;
+    text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.leaflet-tooltip.paddock-label::before {
+    display: none;
+}

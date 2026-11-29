@@ -25,9 +25,22 @@ else
                 <InputText class="form-control" @bind-Value="paddock.Name" />
                 <ValidationMessage For="() => paddock.Name" />
             </div>
-            <div class="col-sm-3">
-                <label class="form-label">Area (ha)</label>
-                <InputNumber class="form-control" @bind-Value="paddock.AreaHectares" />
+            <div class="col-sm-4">
+                <label class="form-label">Area</label>
+                <div class="form-control-plaintext" id="paddock-area">
+                    @if (paddock.Boundary is not null)
+                    {
+                        @($"{paddock.AreaHectares:0.##} ha") <span class="text-muted small">(from the map)</span>
+                    }
+                    else if (paddock.AreaHectares is not null)
+                    {
+                        @($"{paddock.AreaHectares:0.##} ha") <span class="text-muted small">(entered by hand; draw the boundary to replace it)</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Draw the boundary below</span>
+                    }
+                </div>
             </div>
             <div class="col-12">
                 <label class="form-label">Notes</label>
@@ -37,6 +50,30 @@ else
         <button type="submit" class="btn btn-outline-primary mt-2">Save</button>
         @if (saved) { <span class="text-success ms-2">Saved</span> }
     </EditForm>
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h4 class="mb-0">Boundary</h4>
+        <div>
+            <button class="btn btn-outline-primary btn-sm" @onclick="() => map!.StartDrawingAsync()">
+                @(paddock.Boundary is null ? "Draw boundary" : "Redraw boundary")
+            </button>
+            @if (paddock.Boundary is not null)
+            {
+                <button class="btn btn-link btn-sm text-danger" @onclick="() => map!.ClearAsync()">Remove boundary</button>
+            }
+        </div>
+    </div>
+    @if (boundaryMessage is not null)
+    {
+        <div class="alert @(boundaryIsError ? "alert-danger" : "alert-success") py-2">@boundaryMessage</div>
+    }
+    <p class="form-text">
+        Click <em>Draw boundary</em>, then click each corner of the paddock and click the first corner again to finish.
+        Drag the corners to adjust. Changes save straight away.
+    </p>
+    <div class="mb-4">
+        <PaddockMap @ref="map" Paddocks="mapItems" EditId="paddock.Id" BoundaryChanged="SaveBoundaryAsync" />
+    </div>
 
     <h4>Animals here (@animals.Count)</h4>
     @if (animals.Count == 0)
@@ -88,6 +125,10 @@ else
     private bool notFound;
     private bool saved;
     private string? error;
+    private PaddockMap? map;
+    private List<PaddockMap.Item> mapItems = [];
+    private string? boundaryMessage;
+    private bool boundaryIsError;
     private List<Animal> animals = [];
     private List<Paddock> otherPaddocks = [];
     private HashSet<int> selected = [];
@@ -108,6 +149,7 @@ else
             .Where(a => a.CurrentPaddockId == Id && a.Status.OnFarm)
             .OrderBy(a => a.TagNumber).ToListAsync();
         otherPaddocks = await db.Paddocks.Where(p => p.Id != Id).OrderBy(p => p.Name).ToListAsync();
+        mapItems = otherPaddocks.Append(paddock).Select(p => new PaddockMap.Item(p.Id, p.Name, p.Boundary)).ToList();
         moveToPaddockId = otherPaddocks.FirstOrDefault()?.Id;
         selected.Clear();
     }
@@ -136,6 +178,31 @@ else
         await db.SaveChangesAsync();
         error = null;
         saved = true;
+    }
+
+    private async Task SaveBoundaryAsync(string? geoJson)
+    {
+        decimal? area = null;
+        if (geoJson is not null)
+        {
+            var boundary = PaddockBoundary.TryParse(geoJson, out var problem);
+            if (boundary is null)
+            {
+                boundaryMessage = $"{problem} The boundary wasn't saved.";
+                boundaryIsError = true;
+                return;
+            }
+            area = boundary.AreaHectares();
+        }
+
+        await using var db = await DbFactory.CreateDbContextAsync();
+        await db.Paddocks.Where(p => p.Id == Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Boundary, geoJson).SetProperty(p => p.AreaHectares, area));
+        // Keep the form's copy in step so saving the name or notes doesn't put the old outline back.
+        paddock!.Boundary = geoJson;
+        paddock.AreaHectares = area;
+        boundaryMessage = geoJson is null ? "Boundary removed." : $"Boundary saved: {area:0.##} ha.";
+        boundaryIsError = false;
     }
 
     private async Task MoveSelectedAsync()

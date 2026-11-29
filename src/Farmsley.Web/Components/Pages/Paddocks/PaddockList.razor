@@ -1,6 +1,7 @@
 @page "/paddocks"
 @attribute [Authorize]
 @inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager Nav
 
 <PageTitle>Paddocks</PageTitle>
 
@@ -12,6 +13,17 @@
 }
 else
 {
+    @if (paddocks.Any(p => p.Boundary is not null))
+    {
+        <div class="mb-3">
+            <PaddockMap Paddocks="mapItems" Height="450px" PaddockClicked='id => Nav.NavigateTo($"paddocks/{id}")' />
+        </div>
+    }
+    else if (paddocks.Count > 0)
+    {
+        <p class="text-muted">Open a paddock and draw its boundary to see the farm map here and work out its area.</p>
+    }
+
     <table class="table table-hover">
         <thead><tr><th>Name</th><th>Area (ha)</th><th>Head</th><th>Stocking (head/ha)</th></tr></thead>
         <tbody>
@@ -19,7 +31,7 @@ else
             {
                 <tr>
                     <td><a href="paddocks/@p.Id">@p.Name</a></td>
-                    <td>@p.AreaHectares</td>
+                    <td>@p.AreaHectares?.ToString("0.##")</td>
                     <td>@p.Head</td>
                     <td>@(p.AreaHectares > 0 ? (p.Head / p.AreaHectares.Value).ToString("0.0") : "")</td>
                 </tr>
@@ -40,7 +52,6 @@ else
         }
         <div class="d-flex gap-2">
             <InputText class="form-control" placeholder="Name" @bind-Value="newPaddock.Name" />
-            <InputNumber class="form-control" style="max-width: 10rem" placeholder="Area (ha)" @bind-Value="newPaddock.AreaHectares" />
             <button type="submit" class="btn btn-primary">Add</button>
         </div>
         <ValidationMessage For="() => newPaddock.Name" />
@@ -48,9 +59,10 @@ else
 }
 
 @code {
-    private record PaddockRow(int Id, string Name, decimal? AreaHectares, int Head);
+    private record PaddockRow(int Id, string Name, decimal? AreaHectares, string? Boundary, int Head);
 
     private List<PaddockRow>? paddocks;
+    private List<PaddockMap.Item> mapItems = [];
     private Paddock newPaddock = new();
     private string? error;
 
@@ -61,8 +73,9 @@ else
         await using var db = await DbFactory.CreateDbContextAsync();
         paddocks = await db.Paddocks
             .OrderBy(p => p.Name)
-            .Select(p => new PaddockRow(p.Id, p.Name, p.AreaHectares, p.Animals.Count(a => a.Status.OnFarm)))
+            .Select(p => new PaddockRow(p.Id, p.Name, p.AreaHectares, p.Boundary, p.Animals.Count(a => a.Status.OnFarm)))
             .ToListAsync();
+        mapItems = paddocks.Select(p => new PaddockMap.Item(p.Id, p.Name, p.Boundary)).ToList();
     }
 
     private async Task AddAsync()

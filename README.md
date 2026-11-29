@@ -5,7 +5,7 @@ A beef farm management app for the family farm, built with ASP.NET Core Blazor (
 ## Features (v0)
 
 - **Herd registry**: tag, name, class (with calf type), pregnancy tick for cows and heifers, breed from an admin-managed list, birth date, optional purchase date, dam/sire, and status from an admin-managed list where each status is flagged on-farm or off-farm
-- **Paddocks & movements**: paddock list with headcount and stocking rate, single or bulk moves with full movement history
+- **Paddocks & movements**: a satellite farm map where each paddock's boundary is drawn and its area worked out, paddock list with headcount and stocking rate, single or bulk moves with full movement history
 - **Health & treatments**: vaccinations, drenches, treatments and vet visits for one animal or a whole paddock, with meat withholding periods tracked on the dashboard
 - **Admin settings**: choose which cards and lists the dashboard shows and in what order; manage the breeds and statuses lists; on-farm statuses decide which animals count in the dashboard, paddock head counts and health lists
 
@@ -60,3 +60,8 @@ dotnet ef migrations add <Name> -o Data/Migrations
 - `src/Farmsley.Web/Services`: herd operations (moves, withholding)
 - `src/Farmsley.Web/Components/Pages`: Blazor pages
 - `tests/Farmsley.Tests`: automated tests
+
+## Third-party map pieces
+
+- [Leaflet](https://leafletjs.com) 1.9.4 and [Leaflet-Geoman](https://geoman.io) (free edition) 2.17.0 are vendored in `wwwroot/lib` (both MIT licensed).
+- Map imagery is loaded live from Esri World Imagery (satellite) and OpenStreetMap (street map), with attribution shown on the map. Only map tiles are fetched; no farm data is sent to them.

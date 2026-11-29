@@ -296,6 +296,9 @@ namespace Farmsley.Web.Migrations
                     b.Property<decimal?>("AreaHectares")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Boundary")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)

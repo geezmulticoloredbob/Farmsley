@@ -158,6 +158,16 @@ public class AnimalListTests : ComponentTestBase
     }
 
     [Fact]
+    public void Count_IsWrittenAsWords()
+    {
+        var cut = Render<AnimalList>();
+        Assert.Contains("4 animals", cut.Markup);
+
+        cut.Find("#pregnant-only").Change(true);
+        Assert.Contains("1 animal<", cut.Markup);
+    }
+
+    [Fact]
     public void PregnantAnimals_AreBadged()
     {
         var rows = Render<AnimalList>().FindAll("tbody tr");

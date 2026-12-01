@@ -106,7 +106,7 @@ else
             }
         </tbody>
     </table>
-    <p class="text-muted">@Filtered.Count animal(s)</p>
+    <p class="text-muted">@Filtered.Count @(Filtered.Count == 1 ? "animal" : "animals")</p>
 }
 
 @code {

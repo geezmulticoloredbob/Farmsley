@@ -71,3 +71,17 @@ h1:focus {
 .leaflet-tooltip.paddock-label::before {
     display: none;
 }
+
+/* Line text up with the buttons and inputs that share a table row. */
+.table {
+    vertical-align: middle;
+}
+
+/* On phones, wide tables scroll sideways rather than squashing dates and tags onto several lines. */
+@media (max-width: 640.98px) {
+    .content .table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+}

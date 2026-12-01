@@ -56,7 +56,7 @@
             <InputSelect class="form-select" @bind-Value="record.Type">
                 @foreach (var t in Enum.GetValues<HealthRecordType>())
                 {
-                    <option value="@t">@t</option>
+                    <option value="@t">@t.DisplayName()</option>
                 }
             </InputSelect>
         </div>

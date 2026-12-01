@@ -33,16 +33,16 @@ else
                 {
                     <dt class="col-5">Pregnant</dt><dd class="col-7">@(animal.IsPregnant ? "Yes" : "No")</dd>
                 }
-                <dt class="col-5">Breed</dt><dd class="col-7">@animal.Breed?.Name</dd>
-                <dt class="col-5">Born</dt><dd class="col-7">@animal.BirthDate?.ToString("d MMM yyyy")</dd>
+                <dt class="col-5">Breed</dt><dd class="col-7">@(animal.Breed?.Name ?? "—")</dd>
+                <dt class="col-5">Born</dt><dd class="col-7">@(animal.BirthDate?.ToString("d MMM yyyy") ?? "—")</dd>
                 @if (animal.PurchaseDate is not null)
                 {
                     <dt class="col-5">Purchased</dt><dd class="col-7">@animal.PurchaseDate.Value.ToString("d MMM yyyy")</dd>
                 }
                 <dt class="col-5">Dam</dt>
-                <dd class="col-7">@if (animal.Dam is not null) { <a href="animals/@animal.Dam.Id">@animal.Dam.DisplayName</a> }</dd>
+                <dd class="col-7">@if (animal.Dam is not null) { <a href="animals/@animal.Dam.Id">@animal.Dam.DisplayName</a> } else { <text>—</text> }</dd>
                 <dt class="col-5">Sire</dt>
-                <dd class="col-7">@if (animal.Sire is not null) { <a href="animals/@animal.Sire.Id">@animal.Sire.DisplayName</a> }</dd>
+                <dd class="col-7">@if (animal.Sire is not null) { <a href="animals/@animal.Sire.Id">@animal.Sire.DisplayName</a> } else { <text>—</text> }</dd>
                 <dt class="col-5">Paddock</dt><dd class="col-7">@(animal.CurrentPaddock?.Name ?? "—")</dd>
             </dl>
             @if (!string.IsNullOrWhiteSpace(animal.Notes))
@@ -79,7 +79,7 @@ else
                         {
                             <tr>
                                 <td>@h.Date.ToString("d MMM yyyy")</td>
-                                <td>@h.Type</td>
+                                <td>@h.Type.DisplayName()</td>
                                 <td>@h.Product</td>
                                 <td>@h.Dose</td>
                                 <td>@(h.WithholdingDays > 0 ? h.WithholdingUntil.ToString("d MMM yyyy") : "")</td>

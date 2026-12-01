@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,10 @@ builder.Services.AddScoped<DashboardItems>();
 
 var app = builder.Build();
 
+// Dates and numbers read the Australian way ("30 Nov 2026") whatever the server's own region is set to.
+var farmCulture = CultureInfo.GetCultureInfo("en-AU");
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = farmCulture;
+
 // Keep the database schema current on startup so a fresh checkout just runs,
 // and create any configured accounts (registration is invite-only).
 using (var scope = app.Services.CreateScope())
@@ -68,6 +73,12 @@ else
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new(farmCulture),
+    SupportedCultures = [farmCulture],
+    SupportedUICultures = [farmCulture],
+});
 
 app.UseAntiforgery();
 

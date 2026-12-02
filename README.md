@@ -2,6 +2,18 @@
 
 A beef farm management app for the family farm, built with ASP.NET Core Blazor (.NET 10), EF Core and SQLite.
 
+## Screenshots
+
+All screenshots use made-up demo data.
+
+| Dashboard | Herd |
+|---|---|
+| ![Dashboard with head count, withholding alerts and recent health records](docs/screenshots/dashboard.png) | ![Herd list with filters and pregnancy badges](docs/screenshots/herd.png) |
+| **Paddock map** | **Animal record** |
+| ![Satellite map with drawn paddock boundaries, areas and stocking rates](docs/screenshots/paddocks.png) | ![Animal detail with withholding warning, health history and movements](docs/screenshots/animal.png) |
+
+<img src="docs/screenshots/herd-phone.png" alt="Herd list on a phone" width="260">
+
 ## Features (v0)
 
 - **Herd registry**: tag, name, class (with calf type), pregnancy tick for cows and heifers, breed from an admin-managed list, birth date, optional purchase date, dam/sire, and status from an admin-managed list where each status is flagged on-farm or off-farm
@@ -65,3 +77,7 @@ dotnet ef migrations add <Name> -o Data/Migrations
 
 - [Leaflet](https://leafletjs.com) 1.9.4 and [Leaflet-Geoman](https://geoman.io) (free edition) 2.17.0 are vendored in `wwwroot/lib` (both MIT licensed).
 - Map imagery is loaded live from Esri World Imagery (satellite) and OpenStreetMap (street map), with attribution shown on the map. Only map tiles are fetched; no farm data is sent to them.
+
+## License
+
+Copyright (c) 2026. All rights reserved; see [LICENSE](LICENSE). The vendored libraries in `wwwroot/lib` keep their own MIT licenses.

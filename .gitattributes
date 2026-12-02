@@ -1,0 +1,2 @@
+# Third-party libraries copied into the repo; keep them out of GitHub's language stats.
+src/Farmsley.Web/wwwroot/lib/** linguist-vendored

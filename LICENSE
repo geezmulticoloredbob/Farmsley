@@ -1,0 +1,9 @@
+Copyright (c) 2026 Coen Walmsley. All rights reserved.
+
+This source code is published for viewing only. No permission is granted to
+use, copy, modify, merge, publish, distribute, sublicense or sell copies of it,
+in whole or in part, without the prior written permission of the copyright
+holder.
+
+Third-party libraries in src/Farmsley.Web/wwwroot/lib keep their own licenses
+(Bootstrap, Leaflet and Leaflet-Geoman are MIT licensed).

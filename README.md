@@ -42,6 +42,12 @@ Seed__Users__0__Password=<temporary password>
 Seed__Users__0__Admin=true
 ```
 
+Five wrong passwords in a row lock an account for 15 minutes. Admins see a **locked** badge on the Users page, and setting a new password there unlocks it straight away.
+
+## Health check
+
+`GET /healthz` returns `Healthy` (200) when the app is running and can query its database, and `Unhealthy` (503) otherwise. It needs no sign-in and shows no details, so uptime monitors and Azure's health check can use it. (`/health` is the health records page.)
+
 ## Tests
 
 ```sh

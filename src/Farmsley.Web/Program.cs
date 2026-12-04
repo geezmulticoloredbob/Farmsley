@@ -35,6 +35,10 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = true;
         options.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
+        // Five wrong passwords in a row locks the account for 15 minutes, to slow down password guessing.
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        options.Lockout.AllowedForNewUsers = true;
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
@@ -45,6 +49,9 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 
 builder.Services.AddScoped<HerdService>();
 builder.Services.AddScoped<DashboardItems>();
+
+// /healthz answers "Healthy" when the app is running and can reach its database (for uptime checks and Azure's health check).
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 
 var app = builder.Build();
 
@@ -82,6 +89,8 @@ app.UseRequestLocalization(new RequestLocalizationOptions
 
 app.UseAntiforgery();
 
+// Not /health: that is the health records page.
+app.MapHealthChecks("/healthz").AllowAnonymous();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

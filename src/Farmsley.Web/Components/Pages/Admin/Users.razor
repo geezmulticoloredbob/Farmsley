@@ -27,7 +27,11 @@ else
             {
                 var isSelf = u.Id == currentUserId;
                 <tr>
-                    <td>@u.Email @if (isSelf) { <span class="badge bg-secondary ms-1">you</span> }</td>
+                    <td>
+                        @u.Email
+                        @if (isSelf) { <span class="badge bg-secondary ms-1">you</span> }
+                        @if (u.LockoutEnd > DateTimeOffset.UtcNow) { <span class="badge bg-danger ms-1" title="Too many wrong passwords. Setting a new password unlocks it.">locked</span> }
+                    </td>
                     <td>
                         @(adminIds.Contains(u.Id) ? "Admin" : "Member")
                         @if (!isSelf)
@@ -140,6 +144,9 @@ else
         if (Report(await UserManager.ResetPasswordAsync(user, token, password), $"Password updated for {user.Email}."))
         {
             resetPasswords.Remove(user.Id);
+            // A new password also lifts any lockout from wrong guesses.
+            await UserManager.SetLockoutEndDateAsync(user, null);
+            await UserManager.ResetAccessFailedCountAsync(user);
         }
     }
 

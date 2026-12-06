@@ -14,7 +14,9 @@ public sealed partial class FarmsleyAppFactory : WebApplicationFactory<Program>
     public const string MemberEmail = "member@farmsley.test";
     public const string Password = "Test-Passw0rd!";
 
-    private readonly string databasePath = Path.Combine(Path.GetTempPath(), $"farmsley-test-{Guid.NewGuid():N}.db");
+    // The database's folder doesn't exist yet, like /home/data on a fresh Azure server: the app has to create it.
+    private readonly string databaseFolder = Path.Combine(Path.GetTempPath(), $"farmsley-test-{Guid.NewGuid():N}", "data");
+    private string databasePath => Path.Combine(databaseFolder, "app.db");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -59,10 +61,7 @@ public sealed partial class FarmsleyAppFactory : WebApplicationFactory<Program>
     {
         await base.DisposeAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        foreach (var file in new[] { databasePath, databasePath + "-shm", databasePath + "-wal" })
-        {
-            File.Delete(file);
-        }
+        Directory.Delete(Path.GetDirectoryName(databaseFolder)!, recursive: true);
     }
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]

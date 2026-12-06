@@ -61,6 +61,7 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICult
 
 // Keep the database schema current on startup so a fresh checkout just runs,
 // and create any configured accounts (registration is invite-only).
+SqliteDataFolder.EnsureExists(connectionString);
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();

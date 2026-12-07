@@ -6,6 +6,16 @@ param location string = resourceGroup().location
 @description('Base name for the resources.')
 param appName string = 'farmsley'
 
+@description('Email of the first admin account, created on first start.')
+param adminEmail string
+
+@secure()
+@description('Temporary password for the first admin. Only give it on the first deploy.')
+param adminPassword string = ''
+
+@description('Monthly spending limit for this resource group, in your billing currency (AUD).')
+param monthlyBudget int = 30
+
 resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: '${appName}-plan'
   location: location
@@ -18,13 +28,6 @@ resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
     reserved: true
   }
 }
-
-@description('Email of the first admin account, created on first start.')
-param adminEmail string
-
-@secure()
-@description('Temporary password for the first admin. Only give it on the first deploy.')
-param adminPassword string = ''
 
 resource app 'Microsoft.Web/sites@2024-04-01' = {
   name: appName
@@ -54,9 +57,6 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
 }
 
 output url string = 'https://${app.properties.defaultHostName}'
-
-@description('Monthly spending limit for this resource group, in your billing currency (AUD).')
-param monthlyBudget int = 30
 
 resource budget 'Microsoft.Consumption/budgets@2023-05-01' = {
   name: '${appName}-monthly'

@@ -490,3 +490,4 @@ $RECYCLE.BIN/
 
 # Private notes (test credentials etc.) - never commit
 *.private.md
+infra/*.json

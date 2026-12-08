@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Farmsley.Web.Components;
@@ -30,6 +31,21 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
+
+// Azure App Service sets WEBSITE_SITE_NAME. There the database lives on /home, which is a network file share.
+var onAppService = !string.IsNullOrEmpty(builder.Configuration["WEBSITE_SITE_NAME"]);
+
+// Sign-in cookies are encrypted with data-protection keys; lose the keys and everyone is signed out. On the server,
+// keep them in a "keys" folder next to the database so they survive restarts and redeploys and get backed up with it.
+// Locally, ASP.NET's default location is fine. DataProtection:KeysFolder overrides either way.
+var keysFolder = builder.Configuration["DataProtection:KeysFolder"]
+    ?? (onAppService && SqliteDataFolder.FolderOf(connectionString) is { } dataFolder ? Path.Combine(dataFolder, "keys") : null);
+if (keysFolder is not null)
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("Farmsley")
+        .PersistKeysToFileSystem(new DirectoryInfo(keysFolder));
+}
 
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
@@ -62,6 +78,13 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICult
 // Keep the database schema current on startup so a fresh checkout just runs,
 // and create any configured accounts (registration is invite-only).
 SqliteDataFolder.EnsureExists(connectionString);
+// On a network share, use SQLite's classic journal rather than WAL (see SqliteJournal). Database:JournalMode overrides.
+var journalMode = app.Configuration["Database:JournalMode"] ?? (onAppService ? "delete" : null);
+if (journalMode is not null)
+{
+    var mode = SqliteJournal.SetMode(connectionString, journalMode);
+    app.Logger.LogInformation("SQLite journal mode is {Mode}", mode);
+}
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();

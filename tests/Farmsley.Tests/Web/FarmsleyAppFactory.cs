@@ -16,7 +16,18 @@ public sealed partial class FarmsleyAppFactory : WebApplicationFactory<Program>
 
     // The database's folder doesn't exist yet, like /home/data on a fresh Azure server: the app has to create it.
     private readonly string databaseFolder = Path.Combine(Path.GetTempPath(), $"farmsley-test-{Guid.NewGuid():N}", "data");
-    private string databasePath => Path.Combine(databaseFolder, "app.db");
+    private readonly IReadOnlyDictionary<string, string> extraSettings;
+
+    public FarmsleyAppFactory() : this(new Dictionary<string, string>()) { }
+
+    private FarmsleyAppFactory(IReadOnlyDictionary<string, string> extraSettings) => this.extraSettings = extraSettings;
+
+    /// <summary>An app with more configuration, e.g. WEBSITE_SITE_NAME to start it as if on Azure App Service.</summary>
+    public static FarmsleyAppFactory With(IReadOnlyDictionary<string, string> extraSettings) => new(extraSettings);
+
+    public string DatabaseFolder => databaseFolder;
+    public string DatabasePath => Path.Combine(databaseFolder, "app.db");
+    private string databasePath => DatabasePath;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -29,6 +40,10 @@ public sealed partial class FarmsleyAppFactory : WebApplicationFactory<Program>
         builder.UseSetting("Seed:Users:1:Email", MemberEmail);
         builder.UseSetting("Seed:Users:1:Password", Password);
         builder.UseSetting("Seed:Users:1:Admin", "false");
+        foreach (var (key, value) in extraSettings)
+        {
+            builder.UseSetting(key, value);
+        }
     }
 
     public HttpClient CreateBrowser() => CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });

@@ -48,6 +48,15 @@ Five wrong passwords in a row lock an account for 15 minutes. Admins see a **loc
 
 `GET /healthz` returns `Healthy` (200) when the app is running and can query its database, and `Unhealthy` (503) otherwise. It needs no sign-in and shows no details, so uptime monitors and Azure's health check can use it. (`/health` is the health records page.)
 
+## Storage on the server
+
+On Azure App Service (detected by its `WEBSITE_SITE_NAME` setting) the app adjusts for `/home` being a network file share:
+
+- **SQLite uses its classic `delete` journal instead of WAL.** WAL relies on shared memory that network shares don't reliably support. Override with `Database:JournalMode` (`delete` or `wal`).
+- **Sign-in keys are kept in a `keys` folder next to the database**, so sign-ins survive restarts and redeploys and the keys are backed up with the data. Override with `DataProtection:KeysFolder`.
+
+Running locally, neither applies.
+
 ## Tests
 
 ```sh

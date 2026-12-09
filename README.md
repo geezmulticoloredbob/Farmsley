@@ -57,6 +57,17 @@ On Azure App Service (detected by its `WEBSITE_SITE_NAME` setting) the app adjus
 
 Running locally, neither applies.
 
+## Backups
+
+A backup is one zip holding `app.db` and the `keys` folder. The database is copied with SQLite's backup API, so the copy is consistent even while people are using the app. Backups are made:
+
+- **every day** at 2am farm time (`Backup:DailyAt` changes it)
+- **every time the app starts**, before migrations run. A deploy restarts the app, so each deploy gets a backup of the data exactly as the previous version left it.
+
+They're saved as `yyyy/MM/farmsley-<date>-<time>-<reason>.zip` to `Backup:ContainerUri`, a Blob Storage container that the app reaches with its managed identity, so no storage key is stored. Alternatively they go to `Backup:Folder`, a folder on disk, which is handy for trying backups locally. With neither set, as when running locally, there are no backups. A failed backup is logged and the app keeps running.
+
+To restore, stop the app, then unzip the backup into the data folder (`/home/data` on the server), replacing `app.db` and `keys`. Delete any `app.db-wal`, `app.db-shm` or `app.db-journal` left there, then start the app again.
+
 ## Tests
 
 ```sh

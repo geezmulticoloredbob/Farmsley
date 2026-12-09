@@ -80,6 +80,23 @@ cd src/Farmsley.Web
 dotnet ef migrations add <Name> -o Data/Migrations
 ```
 
+## Deployment
+
+The app runs on Azure App Service (Linux, B1, Australia East). Everything is defined in [`infra/main.bicep`](infra/main.bicep):
+
+- **App Service plan**: B1 Linux
+- **Web app**: .NET 10, HTTPS only, TLS 1.2, Always On, WebSockets (Blazor Server needs them), session affinity, health check on `/healthz`. The SQLite database lives at `/home/data/app.db`, App Service's persistent storage, and the server clock runs on Perth time.
+- **Budget**: AU$30 a month on the resource group, with an email at 80% actually spent and when the month is forecast to go over
+
+Preview the changes, then apply them:
+
+```powershell
+az deployment group what-if --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=<you@example.com>
+az deployment group create  --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=<you@example.com>
+```
+
+Each deploy replaces all of the web app's settings with the ones in the file, so change settings there rather than in the portal. The first admin's temporary password is a `@secure()` parameter: pass `adminPassword=...` on the **first** deploy only. On later deploys, leave it out and the setting is removed. The account itself stays.
+
 ## Layout
 
 - `src/Farmsley.Web/Domain`: entities (Animal, Breed, AnimalStatus, DashboardItemSetting, Paddock, Movement, HealthRecord)
@@ -87,6 +104,7 @@ dotnet ef migrations add <Name> -o Data/Migrations
 - `src/Farmsley.Web/Services`: herd operations (moves, withholding)
 - `src/Farmsley.Web/Components/Pages`: Blazor pages
 - `tests/Farmsley.Tests`: automated tests
+- `infra`: Azure resources as Bicep (see Deployment)
 
 ## Third-party map pieces
 

@@ -70,7 +70,7 @@ The suite in `tests/Farmsley.Tests` runs against in-memory SQLite databases buil
 - `Web`: the real app in memory, checking who can reach which pages (signed out, member, admin)
 - `Components`: page behaviour in the browser, rendered with bUnit (forms, buttons, dropdowns)
 
-GitHub Actions runs the build and tests on every pull request and push to `main` (`.github/workflows/ci.yml`).
+GitHub Actions runs the build and tests on every pull request and push to `main`, and fails if any package (including ones pulled in by others) has a published security advisory (`.github/workflows/ci.yml`).
 
 ## Changing the data model
 

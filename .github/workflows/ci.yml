@@ -28,6 +28,12 @@ jobs:
       - name: Build
         run: dotnet build Farmsley.sln --no-restore --configuration Release
 
+      # Fail if any package, direct or pulled in by another, has a published security advisory.
+      - name: Check for vulnerable packages
+        run: |
+          dotnet list Farmsley.sln package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+
       - name: Test
         run: dotnet test Farmsley.sln --no-build --configuration Release --logger "trx;LogFileName=results.trx" --results-directory TestResults
 

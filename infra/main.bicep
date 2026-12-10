@@ -1,4 +1,4 @@
-// Farmsley's Azure resources: App Service plan, web app and budget alert.
+// Farmsley's Azure resources: App Service plan, web app, budget alert and backup storage.
 
 @description('Azure region. Defaults to the resource group\'s region (Australia East).')
 param location string = resourceGroup().location
@@ -33,6 +33,7 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
   name: appName
   location: location
   kind: 'app,linux'
+  identity: { type: 'SystemAssigned' }
   properties: {
     serverFarmId: plan.id
     httpsOnly: true
@@ -48,6 +49,7 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
         { name: 'TZ', value: 'Australia/Perth' }
         { name: 'ConnectionStrings__DefaultConnection', value: 'DataSource=/home/data/app.db;Cache=Shared' }
         { name: 'Seed__Users__0__Email', value: adminEmail }
+        { name: 'Backup__ContainerUri', value: '${storage.properties.primaryEndpoints.blob}backups' }
         { name: 'Seed__Users__0__Admin', value: 'true' }
       ], empty(adminPassword) ? [] : [
         { name: 'Seed__Users__0__Password', value: adminPassword }
@@ -83,5 +85,64 @@ resource budget 'Microsoft.Consumption/budgets@2023-05-01' = {
         contactEmails: [ adminEmail ]
       }
     }
+  }
+}
+// Backups: a private storage account with a "backups" container. Names must be 3-24 lowercase
+// letters and digits, unique across Azure, so a hash of the resource group is added.
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: take('${appName}${uniqueString(resourceGroup().id)}', 24)
+  location: location
+  kind: 'StorageV2'
+  sku: { name: 'Standard_LRS' }
+  properties: {
+    minimumTlsVersion: 'TLS1_2'
+    allowBlobPublicAccess: false
+    supportsHttpsTrafficOnly: true
+  }
+}
+
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource backups 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: 'backups'
+  properties: { publicAccess: 'None' }
+}
+
+
+// Delete backups after 30 days so storage doesn't grow forever.
+resource cleanup 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05-01' = {
+  parent: storage
+  name: 'default'
+  properties: {
+    policy: {
+      rules: [
+        {
+          name: 'delete-old-backups'
+          enabled: true
+          type: 'Lifecycle'
+          definition: {
+            filters: { blobTypes: ['blockBlob'], prefixMatch: ['backups/'] }
+            actions: { baseBlob: { delete: { daysAfterModificationGreaterThan: 30 } } }
+          }
+        }
+      ]
+    }
+  }
+}
+
+// Let the web app's identity write to the backups container (and nothing else). No storage key needed.
+var blobDataContributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
+
+resource appCanWriteBackups 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(backups.id, app.id, blobDataContributor)
+  scope: backups
+  properties: {
+    roleDefinitionId: blobDataContributor
+    principalId: app.identity.principalId
+    principalType: 'ServicePrincipal'
   }
 }

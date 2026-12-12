@@ -16,6 +16,9 @@ param adminPassword string = ''
 @description('Monthly spending limit for this resource group, in your billing currency (AUD).')
 param monthlyBudget int = 30
 
+@description('GitHub repository allowed to deploy, as owner/name.')
+param githubRepo string = 'geezmulticoloredbob/Farmsley'
+
 resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: '${appName}-plan'
   location: location
@@ -146,3 +149,39 @@ resource appCanWriteBackups 'Microsoft.Authorization/roleAssignments@2022-04-01'
     principalType: 'ServicePrincipal'
   }
 }
+
+
+// GitHub Actions signs in as this identity with OIDC: GitHub vouches for the workflow run, so no password
+// or secret is stored anywhere. Only runs from the main branch of the repo are trusted.
+resource deployer 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: '${appName}-github-deploy'
+  location: location
+}
+
+resource deployerTrustsGitHub 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
+  parent: deployer
+  name: 'github-main'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${githubRepo}:ref:refs/heads/main'
+    audiences: ['api://AzureADTokenExchange']
+  }
+}
+
+// Website Contributor on the web app only: enough to deploy code, nothing else.
+var websiteContributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'de139f84-1756-47ae-9be6-808fbbe84772')
+
+resource deployerCanDeploy 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(app.id, deployer.id, websiteContributor)
+  scope: app
+  properties: {
+    roleDefinitionId: websiteContributor
+    principalId: deployer.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// The three IDs GitHub needs, to store as repository variables (they're identifiers, not secrets).
+output deployClientId string = deployer.properties.clientId
+output tenantId string = tenant().tenantId
+output subscriptionId string = subscription().subscriptionId

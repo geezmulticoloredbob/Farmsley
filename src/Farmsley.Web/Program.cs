@@ -2,11 +2,13 @@ using System.Globalization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Farmsley.Web.Components;
 using Farmsley.Web.Components.Account;
 using Farmsley.Web.Data;
 using Farmsley.Web.Services;
+using Farmsley.Web.Services.Backups;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,6 +49,18 @@ if (keysFolder is not null)
         .PersistKeysToFileSystem(new DirectoryInfo(keysFolder));
 }
 
+// Backups (database + sign-in keys in one zip) go to Backup:ContainerUri (Blob Storage) or Backup:Folder.
+// Neither set, as when running locally, means no backups.
+if (BackupStores.FromConfiguration(builder.Configuration) is { } backupStore && SqliteDataFolder.FolderOf(connectionString) is not null)
+{
+    var databasePath = Path.GetFullPath(new SqliteConnectionStringBuilder(connectionString).DataSource);
+    builder.Services.AddSingleton(backupStore);
+    builder.Services.AddSingleton(TimeProvider.System);
+    builder.Services.AddSingleton(sp => new BackupService(
+        backupStore, databasePath, keysFolder, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<BackupService>>()));
+    builder.Services.AddHostedService<DailyBackup>();
+}
+
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
     {
         options.SignIn.RequireConfirmedAccount = true;
@@ -78,6 +92,13 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICult
 // Keep the database schema current on startup so a fresh checkout just runs,
 // and create any configured accounts (registration is invite-only).
 SqliteDataFolder.EnsureExists(connectionString);
+// Back up before anything touches the database. A deploy restarts the app with the new version, so this is the
+// "backup before every deploy": it holds the data exactly as the previous version left it, before any new migration.
+if (app.Services.GetService<BackupService>() is { } backups)
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+    await backups.TryRunAsync("startup", timeout.Token);
+}
 // On a network share, use SQLite's classic journal rather than WAL (see SqliteJournal). Database:JournalMode overrides.
 var journalMode = app.Configuration["Database:JournalMode"] ?? (onAppService ? "delete" : null);
 if (journalMode is not null)

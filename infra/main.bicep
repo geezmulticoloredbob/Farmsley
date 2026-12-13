@@ -16,8 +16,10 @@ param adminPassword string = ''
 @description('Monthly spending limit for this resource group, in your billing currency (AUD).')
 param monthlyBudget int = 30
 
-@description('GitHub repository allowed to deploy, as owner/name.')
-param githubRepo string = 'geezmulticoloredbob/Farmsley'
+// GitHub puts the account and repo IDs in its sign-in tokens, so a deleted and re-created repo with the
+// same name can't deploy here. Find them with: gh api repos/OWNER/NAME --jq "[.owner.id, .id]"
+@description('GitHub repository allowed to deploy, as owner@ownerId/name@repoId.')
+param githubRepo string = 'geezmulticoloredbob@110141844/Farmsley@1432742691'
 
 resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: '${appName}-plan'

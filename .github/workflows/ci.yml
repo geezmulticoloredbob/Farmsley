@@ -5,10 +5,10 @@ on:
   push:
     branches: [main]
 
-# A newer push to the same branch cancels the older run.
+# On pull requests a newer push cancels the older run; on main, runs wait their turn so a deploy is never cut off.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
@@ -43,3 +43,46 @@ jobs:
         with:
           name: test-results
           path: TestResults
+
+  # After the tests pass on main, publish the app and deploy it to Azure App Service.
+  deploy:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write # lets the job get a token from GitHub to sign in to Azure (OIDC), no stored secret
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: dotnet publish src/Farmsley.Web/Farmsley.Web.csproj --configuration Release --output publish
+
+      - name: Sign in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: farmsley
+          package: publish
+
+      # The app backs up and migrates on startup, so give it time, then fail the run if it doesn't come up healthy.
+      - name: Check the site is up
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS https://farmsley.azurewebsites.net/healthz; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "The site didn't report healthy within 5 minutes"
+          exit 1

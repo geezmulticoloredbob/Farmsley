@@ -11,8 +11,9 @@ live site in December 2026. Run them in PowerShell from the repo folder, signed 
 - **Infrastructure:** `infra/main.bicep`, deployed by hand (see README, Deployment). Only `adminEmail` is
   needed now. Never pass `adminPassword` again: the admin account already exists.
 - **Backups:** a zip of `app.db` and the sign-in keys, saved to the `backups` container in storage account
-  `farmsleyeicrs4j7s2zn4` daily at 2am Perth time and every time the app starts (so before every
-  deploy's migrations run). Kept for 30 days.
+  `farmsleyeicrs4j7s2zn4` every time the app starts (so before every deploy's migrations run) and daily
+  at 2am Perth time if the app is awake then. On the Free plan it sleeps when idle, so most backups are
+  startup ones. Kept for 30 days.
 
 ## Is the site OK?
 

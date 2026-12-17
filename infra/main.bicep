@@ -1,4 +1,4 @@
-// Farmsley's Azure resources: App Service plan, web app, budget alert and backup storage.
+// Farmsley's Azure resources: App Service plan (Free), web app, budget alert, backup storage and GitHub deploy identity.
 
 @description('Azure region. Defaults to the resource group\'s region (Australia East).')
 param location string = resourceGroup().location
@@ -13,8 +13,9 @@ param adminEmail string
 @description('Temporary password for the first admin. Only give it on the first deploy.')
 param adminPassword string = ''
 
-@description('Monthly spending limit for this resource group, in your billing currency (AUD).')
-param monthlyBudget int = 30
+// On the Free plan the only cost is backup storage (cents a month), so any alert means something unexpected.
+@description('Monthly budget alert for this resource group, in your billing currency (AUD). It only emails; it doesn\'t stop spending.')
+param monthlyBudget int = 1
 
 // GitHub puts the account and repo IDs in its sign-in tokens, so a deleted and re-created repo with the
 // same name can't deploy here. Find them with: gh api repos/OWNER/NAME --jq "[.owner.id, .id]"
@@ -25,9 +26,12 @@ resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: '${appName}-plan'
   location: location
   kind: 'linux'
+  // Free: no charge, but the app sleeps after about 20 idle minutes (the next visit waits while it starts),
+  // has 60 CPU minutes a day and 1 GB of storage. For a faster, always-on app use B1 / Basic (about AU$20 a month)
+  // and set alwaysOn to true below.
   sku: {
-    name: 'B1'
-    tier: 'Basic'
+    name: 'F1'
+    tier: 'Free'
   }
   properties: {
     reserved: true
@@ -45,7 +49,7 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
     clientAffinityEnabled: true
     siteConfig: {
       linuxFxVersion: 'DOTNETCORE|10.0'
-      alwaysOn: true
+      alwaysOn: false // not available on the Free plan
       webSocketsEnabled: true
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
@@ -187,3 +191,19 @@ resource deployerCanDeploy 'Microsoft.Authorization/roleAssignments@2022-04-01' 
 output deployClientId string = deployer.properties.clientId
 output tenantId string = tenant().tenantId
 output subscriptionId string = subscription().subscriptionId
+
+// Keep the app's console output (startup, backups, errors) in /home/LogFiles for 3 days, capped at 35 MB
+// so it fits the Free plan's 1 GB. Read it in the portal's Log stream.
+resource appLogs 'Microsoft.Web/sites/config@2024-04-01' = {
+  parent: app
+  name: 'logs'
+  properties: {
+    httpLogs: {
+      fileSystem: {
+        enabled: true
+        retentionInDays: 3
+        retentionInMb: 35
+      }
+    }
+  }
+}

@@ -49,7 +49,7 @@ jobs:
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       id-token: write # lets the job get a token from GitHub to sign in to Azure (OIDC), no stored secret
       contents: read
@@ -77,12 +77,12 @@ jobs:
           app-name: farmsley
           package: publish
 
-      # The app backs up and migrates on startup, so give it time, then fail the run if it doesn't come up healthy.
+      # The app backs up and migrates on startup, and starts slowly on the Free plan, so give it up to 10 minutes.
       - name: Check the site is up
         run: |
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             if curl -fsS https://farmsley.azurewebsites.net/healthz; then echo; exit 0; fi
             sleep 10
           done
-          echo "The site didn't report healthy within 5 minutes"
+          echo "The site didn't report healthy within 10 minutes"
           exit 1

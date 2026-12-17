@@ -28,7 +28,9 @@ resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   kind: 'linux'
   // Free: no charge, but the app sleeps after about 20 idle minutes (the next visit waits while it starts),
   // has 60 CPU minutes a day and 1 GB of storage. For a faster, always-on app use B1 / Basic (about AU$20 a month)
-  // and set alwaysOn to true below.
+  // and set alwaysOn to true below. Going the other way (B1 to F1), first run
+  // `az webapp config set --resource-group farmsley-rg --name farmsley --always-on false`: Azure updates the plan
+  // before the web app and won't move it to Free while the app still has Always On.
   sku: {
     name: 'F1'
     tier: 'Free'

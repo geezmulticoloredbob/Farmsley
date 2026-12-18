@@ -61,7 +61,7 @@ Running locally, neither applies.
 
 A backup is one zip holding `app.db` and the `keys` folder. The database is copied with SQLite's backup API, so the copy is consistent even while people are using the app. Backups are made:
 
-- **every day** at 2am farm time (`Backup:DailyAt` changes it)
+- **every day** at 2am farm time (`Backup:DailyAt` changes it), if the app is running then. On the Free plan the app sleeps when nobody is using it, so the daily backup is often skipped. The startup backup below covers it, because the app starts again on the next visit.
 - **every time the app starts**, before migrations run. A deploy restarts the app, so each deploy gets a backup of the data exactly as the previous version left it.
 
 They're saved as `yyyy/MM/farmsley-<date>-<time>-<reason>.zip` to `Backup:ContainerUri`, a Blob Storage container that the app reaches with its managed identity, so no storage key is stored. Alternatively they go to `Backup:Folder`, a folder on disk, which is handy for trying backups locally. With neither set, as when running locally, there are no backups. A failed backup is logged and the app keeps running.
@@ -93,11 +93,12 @@ dotnet ef migrations add <Name> -o Data/Migrations
 
 ## Deployment
 
-The app runs on Azure App Service (Linux, B1, Australia East). Everything is defined in [`infra/main.bicep`](infra/main.bicep):
+The app runs on Azure App Service (Linux, Free plan, Australia East). Everything is defined in [`infra/main.bicep`](infra/main.bicep):
 
-- **App Service plan**: B1 Linux
-- **Web app**: .NET 10, HTTPS only, TLS 1.2, Always On, WebSockets (Blazor Server needs them), session affinity, health check on `/healthz`. The SQLite database lives at `/home/data/app.db`, App Service's persistent storage, and the server clock runs on Perth time.
-- **Budget**: AU$30 a month on the resource group, with an email at 80% actually spent and when the month is forecast to go over
+- **App Service plan**: F1 (Free) Linux. It costs nothing, but the app sleeps after about 20 minutes with no visitors, so the next visit waits a minute or two while it starts. It also has 60 CPU minutes a day, 1 GB of storage and 5 live connections. For an always-on app, switch the plan to B1 (about AU$20 a month) and turn `alwaysOn` back on.
+- **Web app**: .NET 10, HTTPS only, TLS 1.2, WebSockets (Blazor Server needs them), session affinity, health check on `/healthz`. The SQLite database lives at `/home/data/app.db`, App Service's persistent storage, and the server clock runs on Perth time.
+- **Budget**: AU$1 a month on the resource group, with an email at 80% actually spent and when the month is forecast to go over. On the Free plan only backup storage costs anything (cents), so an email means something unexpected is costing money. A budget only alerts; it doesn't stop spending.
+- **Logs**: the app's console output is kept for 3 days (up to 35 MB). Read it in the portal under the web app's **Log stream**.
 
 Preview the changes, then apply them:
 

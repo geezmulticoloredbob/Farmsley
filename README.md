@@ -1,6 +1,8 @@
 # Farmsley
 
-A beef farm management app for the family farm, built with ASP.NET Core Blazor (.NET 10), EF Core and SQLite.
+A beef farm management app for the family farm: herd records, paddocks on a satellite map, movements, and
+health treatments with meat withholding periods. Built with ASP.NET Core Blazor (.NET 10), EF Core and SQLite,
+hosted on Azure App Service and deployed from GitHub Actions.
 
 ## Screenshots
 
@@ -14,59 +16,33 @@ All screenshots use made-up demo data.
 
 <img src="docs/screenshots/herd-phone.png" alt="Herd list on a phone" width="260">
 
-## Features (v0)
+## Features
 
 - **Herd registry**: tag, name, class (with calf type), pregnancy tick for cows and heifers, breed from an admin-managed list, birth date, optional purchase date, dam/sire, and status from an admin-managed list where each status is flagged on-farm or off-farm
 - **Paddocks & movements**: a satellite farm map where each paddock's boundary is drawn and its area worked out, paddock list with headcount and stocking rate, single or bulk moves with full movement history
 - **Health & treatments**: vaccinations, drenches, treatments and vet visits for one animal or a whole paddock, with meat withholding periods tracked on the dashboard
 - **Admin settings**: choose which cards and lists the dashboard shows and in what order; manage the breeds and statuses lists; on-farm statuses decide which animals count in the dashboard, paddock head counts and health lists
+- **Invite-only accounts**: admins add people, choose who else is an admin, and reset passwords from the Users page
 
 ## Running locally
 
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). There's no public sign-up, so first give yourself an admin account with user secrets (stored outside the repo):
+
 ```sh
 cd src/Farmsley.Web
+dotnet user-secrets set "Seed:Users:0:Email" "you@example.com"
+dotnet user-secrets set "Seed:Users:0:Password" "<a password>"
+dotnet user-secrets set "Seed:Users:0:Admin" "true"
 dotnet run
 ```
 
-The SQLite database (`Data/app.db`) is created and migrated automatically on startup.
+Open http://localhost:5243 and sign in. The SQLite database (`Data/app.db`) is created and migrated automatically on startup.
 
 ## Accounts
 
-There is no public sign-up. Accounts listed under `Seed:Users` in configuration are created on startup, and admins add everyone else from the **Users** page (which also handles password resets, since no email is sent yet).
-
-Keep seed passwords out of the repo: use `dotnet user-secrets` locally, or environment variables on the server:
-
-```
-Seed__Users__0__Email=you@example.com
-Seed__Users__0__Password=<temporary password>
-Seed__Users__0__Admin=true
-```
+Accounts listed under `Seed:Users` in configuration are created on startup if they don't exist yet. Admins add everyone else from the **Users** page, which also handles password resets, since no email is sent yet. On the server, the first admin comes from the Bicep (see [Infrastructure](#infrastructure)).
 
 Five wrong passwords in a row lock an account for 15 minutes. Admins see a **locked** badge on the Users page, and setting a new password there unlocks it straight away.
-
-## Health check
-
-`GET /healthz` returns `Healthy` (200) when the app is running and can query its database, and `Unhealthy` (503) otherwise. It needs no sign-in and shows no details, so uptime monitors and Azure's health check can use it. (`/health` is the health records page.)
-
-## Storage on the server
-
-On Azure App Service (detected by its `WEBSITE_SITE_NAME` setting) the app adjusts for `/home` being a network file share:
-
-- **SQLite uses its classic `delete` journal instead of WAL.** WAL relies on shared memory that network shares don't reliably support. Override with `Database:JournalMode` (`delete` or `wal`).
-- **Sign-in keys are kept in a `keys` folder next to the database**, so sign-ins survive restarts and redeploys and the keys are backed up with the data. Override with `DataProtection:KeysFolder`.
-
-Running locally, neither applies.
-
-## Backups
-
-A backup is one zip holding `app.db` and the `keys` folder. The database is copied with SQLite's backup API, so the copy is consistent even while people are using the app. Backups are made:
-
-- **every day** at 2am farm time (`Backup:DailyAt` changes it), if the app is running then. On the Free plan the app sleeps when nobody is using it, so the daily backup is often skipped. The startup backup below covers it, because the app starts again on the next visit.
-- **every time the app starts**, before migrations run. A deploy restarts the app, so each deploy gets a backup of the data exactly as the previous version left it.
-
-They're saved as `yyyy/MM/farmsley-<date>-<time>-<reason>.zip` to `Backup:ContainerUri`, a Blob Storage container that the app reaches with its managed identity, so no storage key is stored. Alternatively they go to `Backup:Folder`, a folder on disk, which is handy for trying backups locally. With neither set, as when running locally, there are no backups. A failed backup is logged and the app keeps running.
-
-To restore, stop the app, then unzip the backup into the data folder (`/home/data` on the server), replacing `app.db` and `keys`. Delete any `app.db-wal`, `app.db-shm` or `app.db-journal` left there, then start the app again.
 
 ## Tests
 
@@ -74,14 +50,14 @@ To restore, stop the app, then unzip the backup into the data folder (`/home/dat
 dotnet test
 ```
 
-The suite in `tests/Farmsley.Tests` runs against in-memory SQLite databases built from the real migrations, so it needs no setup:
+The suite in `tests/Farmsley.Tests` runs against throwaway SQLite databases built from the real migrations, so it needs no setup:
 
-- `Domain`, `Services`: withholding periods, class labels, paddock moves
-- `Data`: migrations apply cleanly and match the model (catches a forgotten migration), data carry-over, account seeding
-- `Web`: the real app in memory, checking who can reach which pages (signed out, member, admin)
+- `Domain`, `Services`: withholding periods, class labels, paddock moves, backup and restore archives
+- `Data`: migrations apply cleanly and match the model (catches a forgotten migration), data carry-over, account seeding, SQLite journal mode
+- `Web`: the real app in memory: who can reach which pages, lockout, `/healthz`, how it starts on Azure, backups on startup, and a backup restored into a fresh app
 - `Components`: page behaviour in the browser, rendered with bUnit (forms, buttons, dropdowns)
 
-GitHub Actions runs the build and tests on every pull request and push to `main`, and fails if any package (including ones pulled in by others) has a published security advisory (`.github/workflows/ci.yml`).
+GitHub Actions runs the build and tests on every pull request and push to `main`, and fails if any package (including ones pulled in by others) has a published security advisory.
 
 ## Changing the data model
 
@@ -91,16 +67,28 @@ cd src/Farmsley.Web
 dotnet ef migrations add <Name> -o Data/Migrations
 ```
 
+Migrations run automatically when the app starts, locally and on the server.
+
 ## Deployment
 
-The app runs on Azure App Service (Linux, Free plan, Australia East). Everything is defined in [`infra/main.bicep`](infra/main.bicep):
+The app runs on Azure App Service (Linux, Free plan, Australia East). **When something goes wrong, see [docs/deployment.md](docs/deployment.md)** for undoing a bad deploy and restoring a backup.
 
-- **App Service plan**: F1 (Free) Linux. It costs nothing, but the app sleeps after about 20 minutes with no visitors, so the next visit waits a minute or two while it starts. It also has 60 CPU minutes a day, 1 GB of storage and 5 live connections. For an always-on app, switch the plan to B1 (about AU$20 a month) and turn `alwaysOn` back on.
-- **Web app**: .NET 10, HTTPS only, TLS 1.2, WebSockets (Blazor Server needs them), session affinity, health check on `/healthz`. The SQLite database lives at `/home/data/app.db`, App Service's persistent storage, and the server clock runs on Perth time.
+### Automatic deploys
+
+Merging a pull request into `main` runs CI (`.github/workflows/ci.yml`). If the tests pass, the `deploy` job publishes the app, deploys it, and waits for `/healthz` to report healthy. GitHub signs in to Azure with OIDC as a managed identity that may only deploy to this web app, so no password or secret is stored anywhere. Pull requests only run the tests.
+
+### Infrastructure
+
+Everything in Azure is defined in [`infra/main.bicep`](infra/main.bicep):
+
+- **App Service plan**: F1 (Free) Linux. It costs nothing, but the app sleeps after about 20 minutes with no visitors, so the next visit waits around 30 seconds while it starts. It also has 60 CPU minutes a day, 1 GB of storage and 5 live connections. For an always-on app, switch the plan to B1 (about AU$20 a month) and turn `alwaysOn` back on.
+- **Web app**: .NET 10, HTTPS only, TLS 1.2, WebSockets (Blazor Server needs them), session affinity, health check on `/healthz`, server clock on Perth time. The SQLite database lives at `/home/data/app.db`, App Service's persistent storage.
+- **Backup storage**: a private storage account with a `backups` container. Backups are deleted after 30 days, and the web app writes them with its managed identity.
+- **GitHub deploy identity**: trusted only for runs from this repo's `main` branch, with permission to deploy to the web app and nothing else.
 - **Budget**: AU$1 a month on the resource group, with an email at 80% actually spent and when the month is forecast to go over. On the Free plan only backup storage costs anything (cents), so an email means something unexpected is costing money. A budget only alerts; it doesn't stop spending.
 - **Logs**: the app's console output is kept for 3 days (up to 35 MB). Read it in the portal under the web app's **Log stream**.
 
-Preview the changes, then apply them:
+The infrastructure is deployed by hand. Preview the changes, then apply them:
 
 ```powershell
 az deployment group what-if --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=<you@example.com>
@@ -109,14 +97,40 @@ az deployment group create  --resource-group farmsley-rg --template-file infra/m
 
 Each deploy replaces all of the web app's settings with the ones in the file, so change settings there rather than in the portal. The first admin's temporary password is a `@secure()` parameter: pass `adminPassword=...` on the **first** deploy only. On later deploys, leave it out and the setting is removed. The account itself stays.
 
+### Storage on the server
+
+On Azure App Service (detected by its `WEBSITE_SITE_NAME` setting) the app adjusts for `/home` being a network file share:
+
+- **SQLite uses its classic `delete` journal instead of WAL.** WAL relies on shared memory that network shares don't reliably support. Override with `Database:JournalMode` (`delete` or `wal`).
+- **Sign-in keys are kept in a `keys` folder next to the database**, so sign-ins survive restarts and redeploys and the keys are backed up with the data. Override with `DataProtection:KeysFolder`.
+
+Running locally, neither applies.
+
+### Backups
+
+A backup is one zip holding `app.db` and the `keys` folder. The database is copied with SQLite's backup API, so the copy is consistent even while people are using the app. Backups are made:
+
+- **every time the app starts**, before migrations run. A deploy restarts the app, so each deploy gets a backup of the data exactly as the previous version left it.
+- **every day** at 2am farm time (`Backup:DailyAt` changes it), if the app is running then. On the Free plan the app sleeps when nobody is using it, so most backups are startup ones.
+
+They're saved as `yyyy/MM/farmsley-<date>-<time>-<reason>.zip` to `Backup:ContainerUri`, the Blob Storage container. Alternatively they go to `Backup:Folder`, a folder on disk, which is handy for trying backups locally. With neither set, as when running locally, there are no backups. A failed backup is logged and the app keeps running.
+
+To restore one, follow [docs/deployment.md](docs/deployment.md#restore-a-backup-on-the-server). Locally, stop the app, unzip the backup into the data folder, and delete any `app.db-wal`, `app.db-shm` or `app.db-journal` left there.
+
+### Health check
+
+`GET /healthz` returns `Healthy` (200) when the app is running and can query its database, and `Unhealthy` (503) otherwise. It needs no sign-in and shows no details, so uptime monitors, Azure's health check and the deploy job can use it. (`/health` is the health records page.)
+
 ## Layout
 
 - `src/Farmsley.Web/Domain`: entities (Animal, Breed, AnimalStatus, DashboardItemSetting, Paddock, Movement, HealthRecord)
-- `src/Farmsley.Web/Data`: EF Core DbContext and migrations
-- `src/Farmsley.Web/Services`: herd operations (moves, withholding)
+- `src/Farmsley.Web/Data`: EF Core DbContext, migrations, account seeding, SQLite setup
+- `src/Farmsley.Web/Services`: herd operations (moves, withholding), the health check, and `Backups`
 - `src/Farmsley.Web/Components/Pages`: Blazor pages
 - `tests/Farmsley.Tests`: automated tests
-- `infra`: Azure resources as Bicep (see Deployment)
+- `infra`: Azure resources as Bicep
+- `docs`: the deployment and rollback guide, and screenshots
+- `.github/workflows`: CI and deploy
 
 ## Third-party map pieces
 

@@ -24,6 +24,10 @@ All screenshots use made-up demo data.
 - **Admin settings**: choose which cards and lists the dashboard shows and in what order; manage the breeds and statuses lists; on-farm statuses decide which animals count in the dashboard, paddock head counts and health lists
 - **Invite-only accounts**: admins add people, choose who else is an admin, and reset passwords from the Users page
 
+## On a phone
+
+Farmsley can be installed to the home screen, where it opens full screen with its own icon. On iPhone, open the site in Safari, tap **Share**, then **Add to Home Screen**. On Android, open it in Chrome and tap **Install app** (or **Add to Home screen** in the menu). It still needs signal for now: the installed app loads its pages from the server like the website does.
+
 ## Running locally
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). There's no public sign-up, so first give yourself an admin account with user secrets (stored outside the repo):

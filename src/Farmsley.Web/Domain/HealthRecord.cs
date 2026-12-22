@@ -28,6 +28,12 @@ public class HealthRecord
 
     public string? Notes { get; set; }
 
+    /// <summary>
+    /// Set by the phone when this was recorded offline, so a sync that's sent twice (e.g. retried on bad signal) can't
+    /// add it twice, and so other offline entries can refer to it before it has a server id. Null if entered online.
+    /// </summary>
+    public Guid? OfflineId { get; set; }
+
     public DateOnly WithholdingUntil => Date.AddDays(WithholdingDays);
 
     public bool IsInWithholding(DateOnly today) => WithholdingDays > 0 && today < WithholdingUntil;

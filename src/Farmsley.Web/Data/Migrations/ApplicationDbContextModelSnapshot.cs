@@ -15,7 +15,7 @@ namespace Farmsley.Web.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.13");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Farmsley.Web.Data.ApplicationUser", b =>
                 {
@@ -122,6 +122,9 @@ namespace Farmsley.Web.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("OfflineId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("PurchaseDate")
                         .HasColumnType("TEXT");
 
@@ -143,6 +146,9 @@ namespace Farmsley.Web.Migrations
                     b.HasIndex("CurrentPaddockId");
 
                     b.HasIndex("DamId");
+
+                    b.HasIndex("OfflineId")
+                        .IsUnique();
 
                     b.HasIndex("SireId");
 
@@ -235,6 +241,9 @@ namespace Farmsley.Web.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("OfflineId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Product")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -251,6 +260,9 @@ namespace Farmsley.Web.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AnimalId");
+
+                    b.HasIndex("OfflineId")
+                        .IsUnique();
 
                     b.ToTable("HealthRecords");
                 });
@@ -273,6 +285,12 @@ namespace Farmsley.Web.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("OfflineId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("ToPaddockId")
                         .HasColumnType("INTEGER");
 
@@ -281,6 +299,9 @@ namespace Farmsley.Web.Migrations
                     b.HasIndex("AnimalId");
 
                     b.HasIndex("FromPaddockId");
+
+                    b.HasIndex("OfflineId")
+                        .IsUnique();
 
                     b.HasIndex("ToPaddockId");
 
@@ -594,7 +615,7 @@ namespace Farmsley.Web.Migrations
 
                             b1.Property<string>("Name");
 
-                            b1.Property<byte[]>("PublicKey")
+                            b1.Property<string>("PublicKey")
                                 .IsRequired();
 
                             b1.Property<uint>("SignCount");

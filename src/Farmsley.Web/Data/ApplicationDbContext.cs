@@ -27,6 +27,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<Animal>(e =>
         {
             e.HasIndex(a => a.TagNumber).IsUnique();
+            e.HasIndex(a => a.OfflineId).IsUnique();
             e.HasOne(a => a.Dam).WithMany().HasForeignKey(a => a.DamId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(a => a.Sire).WithMany().HasForeignKey(a => a.SireId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(a => a.CurrentPaddock).WithMany(p => p.Animals).HasForeignKey(a => a.CurrentPaddockId).OnDelete(DeleteBehavior.SetNull);
@@ -47,9 +48,13 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasOne(m => m.Animal).WithMany(a => a.Movements).HasForeignKey(m => m.AnimalId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(m => m.FromPaddock).WithMany().HasForeignKey(m => m.FromPaddockId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(m => m.ToPaddock).WithMany().HasForeignKey(m => m.ToPaddockId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(m => m.OfflineId).IsUnique();
         });
 
-        builder.Entity<HealthRecord>()
-            .HasOne(h => h.Animal).WithMany(a => a.HealthRecords).HasForeignKey(h => h.AnimalId).OnDelete(DeleteBehavior.Cascade);
+        builder.Entity<HealthRecord>(e =>
+        {
+            e.HasOne(h => h.Animal).WithMany(a => a.HealthRecords).HasForeignKey(h => h.AnimalId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(h => h.OfflineId).IsUnique();
+        });
     }
 }

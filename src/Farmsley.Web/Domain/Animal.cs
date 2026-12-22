@@ -44,6 +44,12 @@ public class Animal
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// Set by the phone when this was recorded offline, so a sync that's sent twice (e.g. retried on bad signal) can't
+    /// add it twice, and so other offline entries can refer to it before it has a server id. Null if entered online.
+    /// </summary>
+    public Guid? OfflineId { get; set; }
+
     public List<HealthRecord> HealthRecords { get; set; } = [];
     public List<Movement> Movements { get; set; } = [];
 

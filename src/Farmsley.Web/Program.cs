@@ -9,6 +9,7 @@ using Farmsley.Web.Components.Account;
 using Farmsley.Web.Data;
 using Farmsley.Web.Services;
 using Farmsley.Web.Services.Backups;
+using Farmsley.Web.Services.Offline;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,7 +56,6 @@ if (BackupStores.FromConfiguration(builder.Configuration) is { } backupStore && 
 {
     var databasePath = Path.GetFullPath(new SqliteConnectionStringBuilder(connectionString).DataSource);
     builder.Services.AddSingleton(backupStore);
-    builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddSingleton(sp => new BackupService(
         backupStore, databasePath, keysFolder, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<BackupService>>()));
     builder.Services.AddHostedService<DailyBackup>();
@@ -77,7 +77,9 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<HerdService>();
+builder.Services.AddScoped<OfflineHerd>();
 builder.Services.AddScoped<DashboardItems>();
 
 // /healthz answers "Healthy" when the app is running and can reach its database (for uptime checks and Azure's health check).
@@ -142,5 +144,8 @@ app.MapRazorComponents<App>()
 
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
+
+// What the phone uses to work offline (see Services/Offline).
+app.MapOfflineApi();
 
 app.Run();

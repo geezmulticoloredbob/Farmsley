@@ -80,6 +80,7 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<HerdService>();
 builder.Services.AddScoped<OfflineHerd>();
+builder.Services.AddScoped<OfflineSync>();
 builder.Services.AddScoped<DashboardItems>();
 
 // /healthz answers "Healthy" when the app is running and can reach its database (for uptime checks and Azure's health check).

@@ -1,4 +1,5 @@
 using Farmsley.Web.Data;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
 
 namespace Farmsley.Web.Services.Offline;
@@ -77,11 +78,14 @@ public record OfflineItem(int Id, string Name);
 
 public record OfflineStatus(int Id, string Name, bool OnFarm);
 
+public record OfflineToken(string Token);
+
 public static class OfflineEndpoints
 {
     /// <summary>
-    /// /api/offline/herd: the herd copy for the phone. Signed-in users only; a signed-out request gets 401 rather than
-    /// the login page, so the phone can tell "please sign in again" apart from "no signal".
+    /// What the phone uses offline: /api/offline/herd (the herd copy), /api/offline/token and /api/offline/sync (sending
+    /// back what was recorded with no signal). Signed-in users only; a signed-out request gets 401 rather than the login
+    /// page, so the phone can tell "please sign in again" apart from "no signal".
     /// </summary>
     public static void MapOfflineApi(this IEndpointRouteBuilder app)
     {
@@ -93,6 +97,29 @@ public static class OfflineEndpoints
             http.Response.Headers.CacheControl = "no-store";
             var now = clock.GetUtcNow();
             return await herd.GetAsync(DateOnly.FromDateTime(clock.GetLocalNow().DateTime), now.UtcDateTime);
+        });
+
+        // Sign-in is a cookie, which the browser sends with any request to Farmsley, even one started by another site.
+        // So a sync also needs an anti-forgery token, which only Farmsley's own pages can read. The phone asks for a
+        // fresh one just before each sync (it's online then anyway) and sends it back in the RequestVerificationToken header.
+        api.MapGet("/token", (IAntiforgery antiforgery, HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return new OfflineToken(antiforgery.GetAndStoreTokens(http).RequestToken!);
+        });
+
+        api.MapPost("/sync", async (OfflineSyncBatch batch, OfflineSync sync, IAntiforgery antiforgery, TimeProvider clock, HttpContext http) =>
+        {
+            if (!await antiforgery.IsRequestValidAsync(http))
+            {
+                return Results.Problem("The sync's security token is missing or out of date. Fetch a new one and try again.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+            if (batch.Count > OfflineSync.MaxEntries)
+            {
+                return Results.Problem($"Send at most {OfflineSync.MaxEntries} entries at a time.", statusCode: StatusCodes.Status400BadRequest);
+            }
+            return Results.Ok(await sync.SyncAsync(batch, DateOnly.FromDateTime(clock.GetLocalNow().DateTime)));
         });
     }
 }

@@ -80,7 +80,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        Input ??= new();
+        Input ??= new() { RememberMe = true };
 
         editContext = new EditContext(Input);
 

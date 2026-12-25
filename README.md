@@ -26,7 +26,9 @@ All screenshots use made-up demo data.
 
 ## On a phone
 
-Farmsley can be installed to the home screen, where it opens full screen with its own icon. On iPhone, open the site in Safari, tap **Share**, then **Add to Home Screen**. On Android, open it in Chrome and tap **Install app** (or **Add to Home screen** in the menu). It still needs signal for now: the installed app loads its pages from the server like the website does.
+Farmsley can be installed to the home screen, where it opens full screen with its own icon. On iPhone, open the site in Safari, tap **Share**, then **Add to Home Screen**. On Android, open it in Chrome and tap **Install app** (or **Add to Home screen** in the menu).
+
+**With no signal** you can look up the herd: tag, name, class, breed, paddock, status, dam and sire, notes and withholding warnings. Each time Farmsley is opened with signal while logged in, it saves a copy of the herd on the phone. With no signal, opening Farmsley shows that copy and says when it was taken. **Offline herd** in the menu opens it any time. Logging out deletes the copy. Everything else still needs signal.
 
 ## Running locally
 
@@ -131,6 +133,7 @@ To restore one, follow [docs/deployment.md](docs/deployment.md#restore-a-backup-
 - `src/Farmsley.Web/Data`: EF Core DbContext, migrations, account seeding, SQLite setup
 - `src/Farmsley.Web/Services`: herd operations (moves, withholding), the health check, and `Backups`
 - `src/Farmsley.Web/Components/Pages`: Blazor pages
+- `src/Farmsley.Web/wwwroot/offline`, `wwwroot/sw.js`: the offline herd page, in plain JavaScript, and the service worker that shows it when there's no signal
 - `tests/Farmsley.Tests`: automated tests
 - `infra`: Azure resources as Bicep
 - `docs`: the deployment and rollback guide, and screenshots

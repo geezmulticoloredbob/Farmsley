@@ -28,7 +28,9 @@ All screenshots use made-up demo data.
 
 Farmsley can be installed to the home screen, where it opens full screen with its own icon. On iPhone, open the site in Safari, tap **Share**, then **Add to Home Screen**. On Android, open it in Chrome and tap **Install app** (or **Add to Home screen** in the menu).
 
-**With no signal** you can look up the herd: tag, name, class, breed, paddock, status, dam and sire, notes and withholding warnings. Each time Farmsley is opened with signal while logged in, it saves a copy of the herd on the phone. With no signal, opening Farmsley shows that copy and says when it was taken. **Offline herd** in the menu opens it any time. Logging out deletes the copy. Everything else still needs signal.
+**With no signal** you can look up the herd: tag, name, class, breed, paddock, status, dam and sire, notes and withholding warnings. Each time Farmsley is opened with signal while logged in, it saves a copy of the herd on the phone. With no signal, opening Farmsley shows that copy and says when it was taken. **Offline herd** in the menu opens it any time. Logging out deletes the copy.
+
+**Treatments and moves** can be recorded with no signal too, for one animal or a whole paddock. They wait on the phone, with a "waiting to sync" banner, and are sent when Farmsley is open with signal. Tap the banner to see or delete them. Until they sync they're only on that phone, and logging out deletes them after a warning. Adding animals and everything else still needs signal.
 
 ## Running locally
 
@@ -56,12 +58,13 @@ Five wrong passwords in a row lock an account for 15 minutes. Admins see a **loc
 dotnet test
 ```
 
-The suite in `tests/Farmsley.Tests` runs against throwaway SQLite databases built from the real migrations, so it needs no setup:
+The suite in `tests/Farmsley.Tests` runs against throwaway SQLite databases built from the real migrations, so apart from Google Chrome it needs no setup:
 
 - `Domain`, `Services`: withholding periods, class labels, paddock moves, backup and restore archives
 - `Data`: migrations apply cleanly and match the model (catches a forgotten migration), data carry-over, account seeding, SQLite journal mode
 - `Web`: the real app in memory: who can reach which pages, lockout, `/healthz`, how it starts on Azure, backups on startup, and a backup restored into a fresh app
 - `Components`: page behaviour in the browser, rendered with bUnit (forms, buttons, dropdowns)
+- `Web/OfflineBrowserTests`: the offline pages in real Chrome with the network switched off, so Google Chrome has to be installed
 
 GitHub Actions runs the build and tests on every pull request and push to `main`, and fails if any package (including ones pulled in by others) has a published security advisory.
 

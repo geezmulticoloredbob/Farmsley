@@ -1,4 +1,4 @@
-const VERSION = 'd5d684125d03';
+const VERSION = '85c8be3442d2';
 const CACHE_PREFIX = 'farmsley-offline-';
 const CACHE = CACHE_PREFIX + VERSION;
 const OFFLINE_PAGE = '/offline/index.html';
@@ -6,7 +6,10 @@ const SHELL = [
     OFFLINE_PAGE,
     '/offline/offline.css',
     '/offline/offline.js',
+    '/offline/forms.js',
+    '/offline/queue.js',
     '/offline/herd-copy.js',
+    '/offline/database.js',
     '/favicon.png',
 ];
 const LONGEST_PAGE_WAIT = 45000;

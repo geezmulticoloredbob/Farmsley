@@ -33,6 +33,7 @@ public sealed partial class FarmsleyAppFactory : WebApplicationFactory<Program>
     {
         // "Testing" rather than Development keeps the developer's user secrets (and their seed accounts) out of the tests.
         builder.UseEnvironment("Testing");
+        builder.UseStaticWebAssets();
         builder.UseSetting("ConnectionStrings:DefaultConnection", $"DataSource={databasePath}");
         builder.UseSetting("Seed:Users:0:Email", AdminEmail);
         builder.UseSetting("Seed:Users:0:Password", Password);

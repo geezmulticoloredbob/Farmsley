@@ -15,6 +15,9 @@ public partial class OfflinePageTests(FarmsleyAppFactory app) : IClassFixture<Fa
     [InlineData("/offline/offline.js", "text/javascript")]
     [InlineData("/offline/herd-copy.js", "text/javascript")]
     [InlineData("/offline/keep-copy.js", "text/javascript")]
+    [InlineData("/offline/queue.js", "text/javascript")]
+    [InlineData("/offline/forms.js", "text/javascript")]
+    [InlineData("/offline/database.js", "text/javascript")]
     public async Task OfflineFiles_AreServedWithTheRightType_WithoutSigningIn(string path, string type)
     {
         var response = await app.CreateBrowser().GetAsync(path);
@@ -30,12 +33,14 @@ public partial class OfflinePageTests(FarmsleyAppFactory app) : IClassFixture<Fa
         var saved = await SavedPathsAsync(browser);
         var page = await browser.GetStringAsync("/offline/index.html");
         var used = PageFile().Matches(page).Select(m => m.Groups[1].Value).ToList();
-        foreach (var script in used.Where(path => path.EndsWith(".js")).ToList())
+        for (var i = 0; i < used.Count; i++)
         {
-            used.AddRange(ImportedFile().Matches(await browser.GetStringAsync(script)).Select(m => $"/offline/{m.Groups[1].Value}"));
+            if (!used[i].EndsWith(".js")) continue;
+            var imported = ImportedFile().Matches(await browser.GetStringAsync(used[i])).Select(m => $"/offline/{m.Groups[1].Value}");
+            used.AddRange(imported.Except(used).ToList());
         }
 
-        Assert.Contains("/offline/herd-copy.js", used);
+        Assert.Contains("/offline/database.js", used);
         Assert.Contains("/offline/index.html", saved);
         Assert.Empty(used.Except(saved));
     }

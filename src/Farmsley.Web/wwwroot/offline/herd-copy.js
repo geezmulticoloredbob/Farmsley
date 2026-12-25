@@ -1,56 +1,37 @@
-const DATABASE = 'farmsley';
-const STORE = 'copies';
-const KEY = 'herd';
+import { COPIES, transact } from './database.js';
 
-let stopped = false;
+export const HERD = 'herd';
+const LONGEST_WAIT = 60000;
 
-function openDatabase() {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DATABASE, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
+export function readHerd() {
+    return transact([COPIES], 'readonly', stores => {
+        const request = stores[COPIES].get(HERD);
+        return () => request.result;
     });
 }
 
-async function inStore(mode, action) {
-    const database = await openDatabase();
+export async function callFarmsley(path, options = {}) {
+    let response;
     try {
-        return await new Promise((resolve, reject) => {
-            const transaction = database.transaction(STORE, mode);
-            const request = action(transaction.objectStore(STORE));
-            transaction.oncomplete = () => resolve(request?.result);
-            transaction.onerror = () => reject(transaction.error);
-            transaction.onabort = () => reject(transaction.error);
-        });
-    } finally {
-        database.close();
+        response = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(LONGEST_WAIT), ...options });
+        if (response.status === 401) return { problem: 'signed-out' };
+        if (!response.ok) return { problem: 'unavailable' };
+        return { data: await response.json() };
+    } catch {
+        return { problem: response ? 'unavailable' : 'no-signal' };
     }
 }
 
-export const readHerd = () => inStore('readonly', store => store.get(KEY));
-
-export async function refreshHerd() {
-    let response;
-    let herd;
+export async function refreshHerd(isStopped) {
+    const { data, problem } = await callFarmsley('/api/offline/herd');
+    if (problem) return problem;
+    if (!Array.isArray(data?.animals)) return 'unavailable';
     try {
-        response = await fetch('/api/offline/herd', { cache: 'no-store' });
-        if (response.status === 401) return 'signed-out';
-        if (!response.ok) return 'unavailable';
-        herd = await response.json();
-    } catch {
-        return response ? 'unavailable' : 'no-signal';
-    }
-    if (!Array.isArray(herd?.animals)) return 'unavailable';
-    try {
-        await inStore('readwrite', store => stopped ? undefined : store.put(herd, KEY));
+        await transact([COPIES], 'readwrite', stores => {
+            if (!isStopped()) stores[COPIES].put(data, HERD);
+        });
         return 'saved';
     } catch {
         return 'not-saved';
     }
-}
-
-export function forgetHerd() {
-    stopped = true;
-    return inStore('readwrite', store => store.delete(KEY));
 }

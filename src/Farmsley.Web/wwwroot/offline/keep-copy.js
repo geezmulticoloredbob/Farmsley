@@ -1,32 +1,58 @@
-import { forgetHerd, refreshHerd } from './herd-copy.js';
+import { describeQueue, forgetEverything, keepUpdating, readQueue, update } from './queue.js';
 
 const REFRESH_AFTER = 5 * 60 * 1000;
 const LONGEST_LOGOUT_WAIT = 2000;
 
 let lastSaved = 0;
-let refreshing = false;
 
-async function refresh() {
-    if (refreshing || Date.now() - lastSaved < REFRESH_AFTER) return;
-    refreshing = true;
-    try {
-        if (await refreshHerd() === 'saved') lastSaved = Date.now();
-    } finally {
-        refreshing = false;
+async function showWaiting() {
+    const records = await readQueue().catch(() => []);
+    const banner = document.getElementById('waiting-to-sync');
+    if (banner) {
+        banner.textContent = describeQueue(records);
+        banner.hidden = records.length === 0;
     }
+    return records.length;
 }
 
-refresh();
-window.addEventListener('online', refresh);
-document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refresh();
-});
+async function run() {
+    const waiting = await showWaiting();
+    if (waiting === 0 && Date.now() - lastSaved < REFRESH_AFTER) return;
+    if (await update() === 'saved') lastSaved = Date.now();
+    await showWaiting();
+}
+
+run();
+keepUpdating(run);
+
+const orGiveUp = (work, fallback) => Promise.race([
+    work.catch(() => fallback),
+    new Promise(resolve => setTimeout(resolve, LONGEST_LOGOUT_WAIT, fallback)),
+]);
+
+function submitAgain(action, fields) {
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = action;
+    form.hidden = true;
+    for (const [name, value] of fields) {
+        const input = document.createElement('input');
+        input.name = name;
+        input.value = value;
+        form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
+}
 
 document.addEventListener('submit', async event => {
-    const form = event.target;
-    if (new URL(form.action).pathname !== '/Account/Logout') return;
+    const { action } = event.target;
+    if (new URL(action).pathname !== '/Account/Logout') return;
     event.preventDefault();
-    const wait = new Promise(resolve => setTimeout(resolve, LONGEST_LOGOUT_WAIT));
-    await Promise.race([forgetHerd().catch(() => { }), wait]);
-    form.submit();
+    const fields = [...new FormData(event.target)];
+    const records = await orGiveUp(readQueue(), []);
+    if (records.length > 0 && !confirm(
+        `${records.length} ${records.length === 1 ? 'entry hasn’t' : 'entries haven’t'} synced yet and will be deleted if you log out. Log out anyway?`)) return;
+    await orGiveUp(forgetEverything());
+    submitAgain(action, fields);
 }, true);

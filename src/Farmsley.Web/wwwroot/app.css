@@ -85,3 +85,11 @@ h1:focus {
         white-space: nowrap;
     }
 }
+
+#waiting-to-sync:not([hidden]) {
+    display: block;
+    padding: 0.75rem 1rem;
+    color: #664d03;
+    background: #fff3cd;
+    font-weight: 600;
+}

@@ -23,6 +23,10 @@
 </head>
 
 <body>
+    @if (HttpContext.User.Identity?.IsAuthenticated == true)
+    {
+        <a id="waiting-to-sync" href="/offline/index.html#waiting" target="_top" data-permanent hidden></a>
+    }
     <Routes @rendermode="PageRenderMode" />
     <ReconnectModal />
     <script src="@Assets["lib/leaflet/leaflet.js"]"></script>

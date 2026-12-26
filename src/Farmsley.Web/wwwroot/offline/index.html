@@ -15,16 +15,22 @@
         <strong>Farmsley</strong>
         <a href="/">Open full app</a>
     </header>
+    <a id="waiting" href="#waiting" hidden></a>
     <main>
         <p id="connection" role="status">Checking for signal…</p>
         <p id="copied"></p>
+        <p id="notice" role="status" hidden></p>
         <section id="lookup" hidden>
             <h1>Herd lookup</h1>
             <input id="search" type="search" placeholder="Search tag or name" aria-label="Search tag or name" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <p class="actions">
+                <a class="button" href="#treat-paddock">Treat a paddock</a>
+                <a class="button" href="#move-paddock">Move a paddock</a>
+            </p>
             <p id="count" role="status"></p>
             <ul id="results"></ul>
         </section>
-        <section id="animal" hidden></section>
+        <section id="view" hidden></section>
     </main>
     <noscript>This page needs JavaScript.</noscript>
     <script type="module" src="/offline/offline.js"></script>

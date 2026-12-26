@@ -232,19 +232,42 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
             await (accept ? dialog.AcceptAsync() : dialog.DismissAsync());
         };
 
-        await LogOutAsync();
-        await EventuallyAsync(() => Task.FromResult(warnings.Count == 1));
+        await LogOutAsync(() => warnings.Count == 1);
         Assert.Contains("1 entry hasn’t synced yet", warnings[0]);
         await page.GotoAsync("/offline/index.html");
         await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("1 waiting to sync");
 
         accept = true;
         await page.GotoAsync("/");
-        await LogOutAsync();
+        await LogOutAsync(() => warnings.Count == 2);
         await page.WaitForURLAsync("**/Account/Login**");
         await page.GotoAsync("/offline/index.html");
         await Assertions.Expect(page.Locator("#copied")).ToContainTextAsync("no copy of the herd");
         await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+    }
+
+    [Fact]
+    public async Task LoggingOut_StillWorks_IfThePageReplacesTheLogoutFormMeanwhile()
+    {
+        await phone.RouteAsync(Token, route => route.AbortAsync());
+        await RecordTreatmentAsync(animals[0], "Ivomec");
+        var asked = false;
+        page.Console += (_, message) => asked |= message.Text == "asked";
+        await page.GotoAsync("/");
+        await Assertions.Expect(page.Locator("#waiting-to-sync")).ToBeVisibleAsync();
+        await page.EvaluateAsync("""
+            () => {
+                window.confirm = () => {
+                    console.log('asked');
+                    document.querySelector('form[action="Account/Logout"]').remove();
+                    return true;
+                };
+            }
+            """);
+
+        await LogOutAsync(() => asked);
+
+        await page.WaitForURLAsync("**/Account/Login**");
     }
 
     [Fact]
@@ -297,15 +320,31 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
         await page.GotoAsync("/Account/Login");
         await page.FillAsync("[name='Input.Email']", FarmsleyAppFactory.MemberEmail);
         await page.FillAsync("[name='Input.Password']", FarmsleyAppFactory.Password);
-        await page.ClickAsync("button.btn-primary[type=submit]");
-        await page.WaitForURLAsync($"{fixture.Url}/");
+        await TapUntilAsync(page.Locator("button.btn-primary[type=submit]"), () => page.Url == $"{fixture.Url}/");
         await page.WaitForFunctionAsync("() => navigator.serviceWorker.controller !== null");
     }
 
-    private async Task LogOutAsync()
+    private async Task LogOutAsync(Func<bool> worked)
     {
         await page.SetViewportSizeAsync(1200, 844);
-        await page.GetByRole(AriaRole.Button, new() { Name = "Logout" }).ClickAsync(new() { NoWaitAfter = true });
+        await TapUntilAsync(page.GetByRole(AriaRole.Button, new() { Name = "Logout" }), worked);
+    }
+
+    private static async Task TapUntilAsync(ILocator button, Func<bool> worked)
+    {
+        for (var tap = 0; tap < 3 && !worked(); tap++)
+        {
+            try
+            {
+                await button.ClickAsync(new() { NoWaitAfter = true, Timeout = 5000 });
+            }
+            catch (TimeoutException)
+            {
+                break;
+            }
+            for (var i = 0; i < 50 && !worked(); i++) await Task.Delay(100);
+        }
+        Assert.True(worked(), "Tapping the button did nothing.");
     }
 
     private async Task OpenOfflinePageAsync()

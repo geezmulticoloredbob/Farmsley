@@ -30,13 +30,29 @@ const orGiveUp = (work, fallback) => Promise.race([
     new Promise(resolve => setTimeout(resolve, LONGEST_LOGOUT_WAIT, fallback)),
 ]);
 
+function submitAgain(action, fields) {
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = action;
+    form.hidden = true;
+    for (const [name, value] of fields) {
+        const input = document.createElement('input');
+        input.name = name;
+        input.value = value;
+        form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
+}
+
 document.addEventListener('submit', async event => {
-    const form = event.target;
-    if (new URL(form.action).pathname !== '/Account/Logout') return;
+    const { action } = event.target;
+    if (new URL(action).pathname !== '/Account/Logout') return;
     event.preventDefault();
+    const fields = [...new FormData(event.target)];
     const records = await orGiveUp(readQueue(), []);
     if (records.length > 0 && !confirm(
         `${records.length} ${records.length === 1 ? 'entry hasn’t' : 'entries haven’t'} synced yet and will be deleted if you log out. Log out anyway?`)) return;
     await orGiveUp(forgetEverything());
-    form.submit();
+    submitAgain(action, fields);
 }, true);

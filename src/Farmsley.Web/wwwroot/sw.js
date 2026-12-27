@@ -1,4 +1,4 @@
-const VERSION = '484f65d525f2';
+const VERSION = '4ff647478b3f';
 const CACHE_PREFIX = 'farmsley-offline-';
 const CACHE = CACHE_PREFIX + VERSION;
 const OFFLINE_PAGE = '/offline/index.html';

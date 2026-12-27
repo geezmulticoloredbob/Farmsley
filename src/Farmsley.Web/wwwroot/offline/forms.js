@@ -3,6 +3,7 @@ import { addRecords, editGroup } from './queue.js';
 const TYPES = { Vaccination: 'Vaccination', Drench: 'Drench', Treatment: 'Treatment', VetVisit: 'Vet visit', Other: 'Other' };
 const CLASSES = ['Cow', 'Heifer', 'Bull', 'Steer', 'Calf'];
 const CALF_TYPES = ['Heifer', 'Bull', 'Steer'];
+export const ORIGINS = { Purchased: 'Purchased', OwnerBred: 'Owner Bred' };
 const OFF_FARM = 'off';
 const NONE = 'none';
 
@@ -218,6 +219,8 @@ export function animalForm({ record, getHerd, displayName, onSaved }) {
     const pregnant = input('isPregnant', { type: 'checkbox' });
     const breed = select('breed', [[NONE, 'Not recorded'], ...itemOptions(breeds)]);
     const birthDate = input('birthDate', { type: 'date', max: entry?.date ?? localToday() });
+    const origin = select('origin', [['', 'Choose…'], ...Object.entries(ORIGINS)]);
+    const purchaseDate = input('purchaseDate', { type: 'date', max: entry?.date ?? localToday() });
     const status = select('status', onFarmFirst.map(item => [item.id, item.onFarm ? item.name : `${item.name} (off farm)`]));
     const dam = select('dam', parents(['Cow', 'Heifer']));
     const sire = select('sire', parents(['Bull']));
@@ -233,6 +236,8 @@ export function animalForm({ record, getHerd, displayName, onSaved }) {
         pregnant.checked = entry.isPregnant;
         choose(breed, entry.breedId ?? NONE);
         birthDate.value = entry.birthDate ?? '';
+        choose(origin, entry.origin ?? '');
+        purchaseDate.value = entry.purchaseDate ?? '';
         choose(status, entry.statusId);
         choose(dam, entry.damId ?? NONE);
         choose(sire, entry.sireId ?? NONE);
@@ -243,22 +248,25 @@ export function animalForm({ record, getHerd, displayName, onSaved }) {
     const calfTypeField = field('Calf type', calfType);
     const pregnantField = field('Pregnant', pregnant);
     pregnantField.classList.add('tick');
+    const purchaseDateField = field('Purchase date (optional)', purchaseDate);
     const paddockField = field('Starting paddock', paddock);
 
     const isCalf = () => animalClass.value === 'Calf';
     const canBePregnant = () => animalClass.value === 'Cow' || animalClass.value === 'Heifer';
+    const isPurchased = () => origin.value === 'Purchased';
     const isOnFarm = () => statuses.find(item => item.id === Number(status.value))?.onFarm ?? true;
 
     function showFields() {
         calfTypeField.hidden = !isCalf();
         pregnantField.hidden = !canBePregnant();
+        purchaseDateField.hidden = purchaseDate.disabled = !isPurchased();
         paddockField.hidden = !isOnFarm();
         paddock.required = isOnFarm();
     }
 
     const { form } = buildForm([
         field('Tag number', tag), field('Name (optional)', name), field('Class', animalClass), calfTypeField, pregnantField,
-        field('Breed', breed), field('Birth date', birthDate), field('Status', status), field('Dam', dam), field('Sire', sire),
+        field('Breed', breed), field('Birth date', birthDate), field('Origin', origin), purchaseDateField, field('Status', status), field('Dam', dam), field('Sire', sire),
         paddockField, field('Notes', notes),
     ], async () => {
         const details = {
@@ -269,12 +277,17 @@ export function animalForm({ record, getHerd, displayName, onSaved }) {
             isPregnant: canBePregnant() && pregnant.checked,
             breedId: optionalId(breed),
             birthDate: birthDate.value || null,
+            origin: origin.value,
+            purchaseDate: isPurchased() ? purchaseDate.value || null : null,
             statusId: Number(status.value),
             paddockId: isOnFarm() ? optionalId(paddock) : null,
             damId: optionalId(dam),
             sireId: optionalId(sire),
             notes: textOf(notes),
         };
+        if (details.purchaseDate && details.birthDate && details.purchaseDate < details.birthDate) {
+            return 'Purchase date can’t be before the birth date.';
+        }
         const taken = getHerd().animals.some(animal =>
             animal.tag === details.tag && !(entry && animal.offlineId === entry.offlineId));
         if (taken) return `Tag ${details.tag} is already in use.`;

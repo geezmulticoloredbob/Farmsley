@@ -125,6 +125,10 @@ namespace Farmsley.Web.Migrations
                     b.Property<Guid?>("OfflineId")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Origin")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly?>("PurchaseDate")
                         .HasColumnType("TEXT");
 

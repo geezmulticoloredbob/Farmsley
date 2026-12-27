@@ -339,8 +339,40 @@ public class OfflineSyncTests : IDisposable
         List<OfflineNewAnimal>? animals = null, List<OfflineTreatment>? treatments = null, List<OfflineMove>? moves = null) =>
         new(animals, treatments, moves);
 
+    [Fact]
+    public async Task ANewAnimal_KeepsItsOriginAndPurchaseDate()
+    {
+        var bought = NewAnimal("P1") with { Origin = "Purchased", PurchaseDate = Today };
+        var bred = NewAnimal("B1") with { Origin = "OwnerBred", PurchaseDate = Today };
+
+        await new OfflineSync(database.Factory).SyncAsync(new([bought, bred], null, null), Today);
+
+        await using var db = database.CreateContext();
+        Assert.Equal(
+            [("B1", AnimalOrigin.OwnerBred, null), ("P1", AnimalOrigin.Purchased, Today)],
+            db.Animals.OrderBy(a => a.TagNumber).AsEnumerable().Select(a => (a.TagNumber, a.Origin!.Value, a.PurchaseDate)));
+    }
+
+    [Theory]
+    [InlineData(null, 0, "has no origin")]
+    [InlineData("Borrowed", 0, "isn't an origin")]
+    [InlineData("Purchased", 1, "after the day it was recorded")]
+    [InlineData("Purchased", -2, "before the birth date")]
+    public async Task ANewAnimal_WithABadOriginOrPurchaseDate_IsRejected(string? origin, int daysFromToday, string reason)
+    {
+        var entry = NewAnimal("P1") with { Origin = origin, PurchaseDate = Today.AddDays(daysFromToday), BirthDate = Today.AddDays(-1) };
+
+        var response = await new OfflineSync(database.Factory).SyncAsync(new([entry], null, null), Today);
+
+        var result = Assert.Single(response.Results);
+        Assert.Equal(OfflineSyncResult.Rejected, result.Outcome);
+        Assert.Contains(reason, result.Message);
+        await using var db = database.CreateContext();
+        Assert.Empty(db.Animals);
+    }
+
     private OfflineNewAnimal NewAnimal(string tag, int? paddockId = null) => new(
-        Guid.NewGuid(), tag, null, "Cow", null, false, null, null, database.StatusId("Active"), paddockId, null, null, null, Today, Morning);
+        Guid.NewGuid(), tag, null, "Cow", null, false, null, null, database.StatusId("Active"), paddockId, null, null, null, Today, Morning, "OwnerBred", null);
 
     private static OfflineTreatment Treatment(int? animalId) =>
         new(Guid.NewGuid(), animalId, null, Today, "Drench", "Ivomec", "10 mL", "Sam", 0, null);

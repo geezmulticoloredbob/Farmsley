@@ -139,7 +139,7 @@ public class OfflineApiTests(FarmsleyAppFactory app) : IClassFixture<FarmsleyApp
         return $$"""
             {
               "animals": [{
-                "offlineId": "{{animalOfflineId}}", "tag": "{{$"T-{animalOfflineId:N}"[..20]}}", "class": "Cow", "isPregnant": false,
+                "offlineId": "{{animalOfflineId}}", "tag": "{{$"T-{animalOfflineId:N}"[..20]}}", "class": "Cow", "origin": "OwnerBred", "isPregnant": false,
                 "statusId": {{statusId}}, "date": "2026-12-01", "recordedAt": "2026-12-01T08:15:00+08:00"
               }],
               "treatments": [{

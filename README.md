@@ -18,7 +18,7 @@ All screenshots use made-up demo data.
 
 ## Features
 
-- **Herd registry**: tag, name, class (with calf type), pregnancy tick for cows and heifers, breed from an admin-managed list, birth date, optional purchase date, dam/sire, and status from an admin-managed list where each status is flagged on-farm or off-farm
+- **Herd registry**: tag, name, class (with calf type), pregnancy tick for cows and heifers, breed from an admin-managed list, birth date, origin (purchased or owner bred), optional purchase date for purchased animals, dam/sire, and status from an admin-managed list where each status is flagged on-farm or off-farm
 - **Paddocks & movements**: a satellite farm map where each paddock's boundary is drawn and its area worked out, paddock list with headcount and stocking rate, single or bulk moves with full movement history
 - **Health & treatments**: vaccinations, drenches, treatments and vet visits for one animal or a whole paddock, with meat withholding periods tracked on the dashboard
 - **Admin settings**: choose which cards and lists the dashboard shows and in what order; manage the breeds and statuses lists; on-farm statuses decide which animals count in the dashboard, paddock head counts and health lists

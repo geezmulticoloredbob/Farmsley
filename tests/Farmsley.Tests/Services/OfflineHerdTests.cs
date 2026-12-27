@@ -18,6 +18,7 @@ public class OfflineHerdTests : IDisposable
     [Fact]
     public async Task Copy_HasWhatTheOfflinePagesNeedForEachAnimal()
     {
+        var offlineId = Guid.NewGuid();
         int damId, paddockId, breedId;
         using (var db = database.CreateContext())
         {
@@ -31,13 +32,14 @@ public class OfflineHerdTests : IDisposable
             {
                 TagNumber = "K7", Name = "Daisy", Class = AnimalClass.Calf, CalfType = CalfType.Heifer, BreedId = breedId,
                 BirthDate = new DateOnly(2026, 9, 1), StatusId = database.StatusId("Active"), CurrentPaddockId = paddockId,
-                DamId = damId, Notes = "Bottle fed",
+                DamId = damId, Notes = "Bottle fed", OfflineId = offlineId,
             });
             db.SaveChanges();
         }
 
         var copy = await offline.GetAsync(Today, Now);
 
+        Assert.Equal([null, offlineId], copy.Animals.Select(a => a.OfflineId));
         Assert.Equal(Now, copy.CopiedAt);
         Assert.Equal(Today, copy.Today);
         Assert.Equal(["C1", "K7"], copy.Animals.Select(a => a.Tag));

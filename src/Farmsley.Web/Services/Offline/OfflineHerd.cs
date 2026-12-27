@@ -32,7 +32,7 @@ public class OfflineHerd(IDbContextFactory<ApplicationDbContext> dbFactory)
             .Select(a => new OfflineAnimal(
                 a.Id, a.TagNumber, a.Name, a.Class.ToString(), a.CalfType?.ToString(), a.IsPregnant, a.BreedId,
                 a.BirthDate, a.StatusId, a.CurrentPaddockId, a.DamId, a.SireId, a.Notes,
-                withholding.TryGetValue(a.Id, out var until) ? until : null))
+                withholding.TryGetValue(a.Id, out var until) ? until : null, a.OfflineId))
             .ToList();
 
         return new OfflineHerdCopy(
@@ -58,6 +58,7 @@ public record OfflineHerdCopy(
 /// <param name="Class">Cow, Heifer, Bull, Steer or Calf.</param>
 /// <param name="CalfType">Heifer, Bull or Steer for calves where it's recorded, otherwise null.</param>
 /// <param name="WithholdingUntil">The day the animal is clear to sell for meat, if it isn't yet; otherwise null.</param>
+/// <param name="OfflineId">For animals added offline, the id the phone gave it, so entries still waiting on the phone can find it.</param>
 public record OfflineAnimal(
     int Id,
     string Tag,
@@ -72,7 +73,8 @@ public record OfflineAnimal(
     int? DamId,
     int? SireId,
     string? Notes,
-    DateOnly? WithholdingUntil);
+    DateOnly? WithholdingUntil,
+    Guid? OfflineId);
 
 public record OfflineItem(int Id, string Name);
 

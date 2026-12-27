@@ -30,7 +30,7 @@ Farmsley can be installed to the home screen, where it opens full screen with it
 
 **With no signal** you can look up the herd: tag, name, class, breed, paddock, status, dam and sire, notes and withholding warnings. Each time Farmsley is opened with signal while logged in, it saves a copy of the herd on the phone. With no signal, opening Farmsley shows that copy and says when it was taken. **Offline herd** in the menu opens it any time. Logging out deletes the copy.
 
-**Treatments and moves** can be recorded with no signal too, for one animal or a whole paddock. They wait on the phone, with a "waiting to sync" banner, and are sent when Farmsley is open with signal. Tap the banner to see or delete them. Until they sync they're only on that phone, and logging out deletes them after a warning. Adding animals and everything else still needs signal.
+**Treatments, moves and new animals** can be recorded with no signal too, with treatments and moves for one animal or a whole paddock. They wait on the phone, with a "waiting to sync" banner, and are sent when Farmsley is open with signal. Tap the banner to see, edit or delete them. Anything Farmsley can't save, such as a new animal with a tag that's taken, is listed there under **Needs attention** with the reason. Until they sync they're only on that phone, and logging out deletes them after a warning. Everything else still needs signal.
 
 ## Running locally
 

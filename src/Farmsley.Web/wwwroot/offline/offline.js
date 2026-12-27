@@ -1,6 +1,6 @@
-import { countAnimals, element, localToday, recordForm } from './forms.js';
+import { animalForm, countAnimals, editRecordForm, element, localToday, recordForm } from './forms.js';
 import { readHerd } from './herd-copy.js';
-import { applyRecords, deleteGroup, describeQueue, keepUpdating, readQueue, update } from './queue.js';
+import { animalKey, applyRecords, deleteGroup, dependentsOf, describeQueue, indexAnimals, keepUpdating, readQueue, update } from './queue.js';
 
 const MOST_RESULTS = 100;
 const OLD_AFTER = 24 * 60 * 60 * 1000;
@@ -8,8 +8,8 @@ const OLD_AFTER = 24 * 60 * 60 * 1000;
 const CONNECTION = {
     'saved': 'You have signal. This copy is up to date.',
     'signed-out': 'You’re logged out. Open the full app and log in to sync and update this copy.',
-    'no-signal': 'No signal. You can still look up the herd and record treatments and moves.',
-    'unavailable': 'Can’t reach Farmsley right now. You can still look up the herd and record treatments and moves.',
+    'no-signal': 'No signal. You can still look up the herd, add animals, and record treatments and moves.',
+    'unavailable': 'Can’t reach Farmsley right now. You can still look up the herd, add animals, and record treatments and moves.',
     'not-sent': 'You have signal, but the waiting entries couldn’t be sent. They’re safe here, and this will keep trying.',
     'not-saved': 'This phone couldn’t save a new copy. It may be out of space.',
 };
@@ -44,7 +44,9 @@ function formatTime(isoTime) {
 const displayName = animal => animal.name?.trim() ? `${animal.tag} (${animal.name})` : animal.tag;
 const displayClass = animal => animal.class === 'Calf' && animal.calfType ? `Calf – ${animal.calfType}` : animal.class;
 const isOnFarm = animal => names.statuses.get(animal.statusId)?.onFarm ?? false;
-const waitingFor = animal => queue.filter(record => record.entry.animalId === animal.id);
+const waitingFor = animal => queue.filter(({ kind, entry }) => kind === 'animal'
+    ? entry.offlineId === animal.offlineId
+    : animals.get(animalKey(entry)) === animal);
 const isWithheld = animal => animal.withholdingUntil != null && localToday() < animal.withholdingUntil;
 
 function findAnimals(text) {
@@ -149,15 +151,64 @@ function showAnimal(animal) {
     page.view.replaceChildren(...content);
 }
 
-function showWaiting() {
+function groupQueue() {
     const groups = new Map();
     for (const record of queue) groups.set(record.groupId, [...(groups.get(record.groupId) ?? []), record]);
-    const content = [backLink('#herd', '‹ Back to the herd'), element('h1', 'Waiting to sync')];
-    content.push(element('p', groups.size === 0
+    return groups;
+}
+
+const nameOf = record => {
+    const animal = record.kind !== 'animal' && animals.get(animalKey(record.entry));
+    return animal ? displayName(animal) : record.animalName;
+};
+
+function groupCard(groupId, records) {
+    const card = element('div', null, 'group');
+    const [first] = records;
+    const about = first.groupSize === 1 ? nameOf(first) : first.about;
+    const unsure = records.some(record => record.unsure);
+    card.append(element('strong', first.title), element('span', `${about} · ${formatDate(first.entry.date)}`, 'summary'));
+    if (records.length < first.groupSize) card.append(element('span', `${records.length} left to sync`, 'summary'));
+    for (const record of records.filter(record => record.problem)) {
+        card.append(element('span', `${nameOf(record)}: ${record.problem}`, 'warning'));
+    }
+    if (unsure) {
+        card.append(element('span', 'The last sync was cut off, so Farmsley may already have this. It checks at the next sync, and you can’t edit it until then.', 'summary'));
+    }
+
+    const actions = element('p', null, 'actions');
+    if (!unsure) actions.append(buttonLink(`#edit-${groupId}`, 'Edit'));
+    const remove = element('button', 'Delete', 'button delete');
+    remove.addEventListener('click', async () => {
+        const others = dependentsOf(records, queue).length;
+        const question = `Delete “${first.title}” for ${about}?`
+            + (others > 0 ? ` This also deletes ${others} ${others === 1 ? 'entry' : 'entries'} recorded for it.` : '')
+            + (unsure
+                ? ' Farmsley may already have saved it. This only removes it from this phone.'
+                : ' It hasn’t been saved in Farmsley.');
+        if (!confirm(question)) return;
+        remove.disabled = true;
+        const deleted = await deleteGroup(groupId).catch(() => -1);
+        say(deleted > 0 ? 'Deleted.' : deleted === 0 ? 'That had already synced, so it wasn’t deleted.' : 'This phone couldn’t delete it.');
+        await load();
+    });
+    actions.append(remove);
+    card.append(actions);
+    return card;
+}
+
+function showWaiting() {
+    const groups = [...groupQueue()];
+    const needsAttention = ([, records]) => records.some(record => record.problem);
+    const isNewAnimal = ([, [record]]) => record.kind === 'animal';
+    const refused = groups.filter(needsAttention).sort((a, b) => isNewAnimal(b) - isNewAnimal(a));
+    const waiting = groups.filter(group => !needsAttention(group));
+    const content = [backLink('#herd', '‹ Back to the herd'), element('h1', 'Not synced yet')];
+    content.push(element('p', groups.length === 0
         ? 'Nothing is waiting. Everything recorded on this phone has synced.'
         : 'These are only on this phone until they sync. Farmsley has to be open, with signal.'));
 
-    if (groups.size > 0) {
+    if (groups.length > 0) {
         const sync = element('button', 'Sync now', 'button');
         sync.addEventListener('click', async () => {
             sync.disabled = true;
@@ -166,29 +217,14 @@ function showWaiting() {
         });
         content.push(sync);
     }
-
-    for (const [groupId, records] of groups) {
-        const group = element('div', null, 'group');
-        const [first] = records;
-        group.append(
-            element('strong', first.title),
-            element('span', `${first.about} · ${formatDate(first.entry.date)}`, 'summary'));
-        if (records.length < first.groupSize) {
-            group.append(element('span', `${records.length} left to sync`, 'summary'));
-        }
-        for (const record of records.filter(record => record.problem)) {
-            group.append(element('span', `${record.animalName}: ${record.problem}`, 'warning'));
-        }
-        const remove = element('button', 'Delete', 'button delete');
-        remove.addEventListener('click', async () => {
-            if (!confirm(`Delete “${first.title}” for ${first.about}? It hasn’t been saved in Farmsley.`)) return;
-            remove.disabled = true;
-            const deleted = await deleteGroup(groupId).catch(() => -1);
-            say(deleted > 0 ? 'Deleted.' : deleted === 0 ? 'That had already synced, so it wasn’t deleted.' : 'This phone couldn’t delete it.');
-            await load();
-        });
-        group.append(remove);
-        content.push(group);
+    if (refused.length > 0) {
+        content.push(
+            element('h2', 'Needs attention'),
+            element('p', 'Farmsley couldn’t save these. Edit them to fix the problem, or delete them.', 'summary'),
+            ...refused.map(group => groupCard(...group)));
+    }
+    if (waiting.length > 0) {
+        content.push(element('h2', 'Waiting to sync'), ...waiting.map(group => groupCard(...group)));
     }
     page.view.replaceChildren(...content);
 }
@@ -198,48 +234,89 @@ function say(text) {
     page.notice.hidden = !text;
 }
 
+const ID = '\\d+|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const ROUTE = new RegExp(`^#([a-z-]+?)(?:-(${ID}))?$`);
+
 function currentRoute() {
-    const [, name = 'herd', id] = location.hash.match(/^#([a-z-]+?)(?:-(\d+))?$/) ?? [];
-    return { name, animal: id == null ? null : animals.get(Number(id)) };
+    const [, name = 'herd', id] = location.hash.match(ROUTE) ?? [];
+    return { name, id, animal: animals.get(/^\d+$/.test(id) ? Number(id) : id) };
 }
 
-function showForm(kind, animal) {
+function openAs(form, { home, heading, summary, problems = [] }) {
+    openForm = { hash: location.hash, ...form };
+    page.view.replaceChildren(...[
+        backLink(home, '‹ Cancel'),
+        element('h1', heading),
+        summary && element('p', summary, 'summary'),
+        ...problems.map(problem => element('p', problem, 'warning')),
+        openForm.form,
+    ].filter(Boolean));
+}
+
+const goHomeAfterSaving = (home, notice) => async count => {
+    await load();
+    noticeAfterNavigating = notice(count);
+    location.replace(home);
+    refresh();
+};
+
+const SYNCS = 'It syncs when there’s signal.';
+const getHerd = () => herd;
+
+function showRecordForm(kind, animal) {
     const home = animal ? `#animal-${animal.id}` : '#herd';
-    openForm = {
-        hash: location.hash,
-        ...recordForm({
-            kind,
-            animalId: animal?.id,
-            getHerd: () => herd,
-            displayName,
-            onSaved: async count => {
-                await load();
-                noticeAfterNavigating = `Saved on this phone${count > 1 ? ` for ${countAnimals(count)}` : ''}. It syncs when there’s signal.`;
-                location.replace(home);
-                refresh();
-            },
-        }),
-    };
     const action = kind === 'move' ? 'Move' : 'Treat';
-    const heading = animal ? `${action} ${displayName(animal)}` : `${action} a whole paddock`;
-    const content = [backLink(home, '‹ Cancel'), element('h1', heading)];
-    if (!animal) content.push(element('p', 'Uses this phone’s copy of who’s in each paddock.', 'summary'));
-    page.view.replaceChildren(...content, openForm.form);
+    openAs(recordForm({
+        kind, animalId: animal?.id, getHerd, displayName,
+        onSaved: goHomeAfterSaving(home, count => `Saved on this phone${count > 1 ? ` for ${countAnimals(count)}` : ''}. ${SYNCS}`),
+    }), {
+        home,
+        heading: animal ? `${action} ${displayName(animal)}` : `${action} a whole paddock`,
+        summary: animal ? null : 'Uses this phone’s copy of who’s in each paddock.',
+    });
+}
+
+function showNewAnimalForm() {
+    openAs(animalForm({ getHerd, displayName, onSaved: goHomeAfterSaving('#herd', () => `Saved on this phone. ${SYNCS}`) }), {
+        home: '#herd',
+        heading: 'Add animal',
+    });
+}
+
+function showEditForm(records) {
+    const [record] = records;
+    const onSaved = goHomeAfterSaving('#waiting', () => `Changes saved on this phone. ${SYNCS}`);
+    openAs(record.kind === 'animal'
+        ? animalForm({ record, getHerd, displayName, onSaved })
+        : editRecordForm({ record, getHerd, onSaved }), {
+        home: '#waiting',
+        heading: record.kind === 'animal' ? 'Edit new animal' : `Edit ${record.title}`,
+        summary: records.length > 1 ? `Changes all ${records.length} entries still on this phone.` : nameOf(record),
+        problems: [...new Set(records.map(entry => entry.problem).filter(Boolean))],
+    });
+}
+
+function formFor({ name, id, animal }) {
+    const kind = { 'treat': 'treatment', 'treat-paddock': 'treatment', 'move': 'move', 'move-paddock': 'move' }[name];
+    if (kind && name.endsWith('-paddock')) return () => showRecordForm(kind, null);
+    if (kind && animal && isOnFarm(animal)) return () => showRecordForm(kind, animal);
+    if (name === 'add') return showNewAnimalForm;
+    const records = name === 'edit' ? groupQueue().get(id) : null;
+    return records && !records.some(record => record.unsure) ? () => showEditForm(records) : null;
 }
 
 function showRoute() {
-    const { name, animal } = currentRoute();
-    const kind = { 'treat': 'treatment', 'treat-paddock': 'treatment', 'move': 'move', 'move-paddock': 'move' }[name];
-    const isForm = kind && (name.endsWith('-paddock') || (animal && isOnFarm(animal)));
-
-    if (isForm && openForm?.hash === location.hash) return openForm.refresh();
+    if (openForm?.hash === location.hash) return openForm.refresh();
     openForm = null;
-    const showsView = Boolean(isForm || name === 'waiting' || (name === 'animal' && animal));
+    const route = currentRoute();
+    const showForm = formFor(route);
+    const isWaiting = route.name === 'waiting' || route.name === 'edit';
+    const showsView = Boolean(showForm || isWaiting || (route.name === 'animal' && route.animal));
     page.lookup.hidden = showsView;
     page.view.hidden = !showsView;
-    if (isForm) showForm(kind, animal);
-    else if (name === 'waiting') showWaiting();
-    else if (showsView) showAnimal(animal);
+    if (showForm) showForm();
+    else if (isWaiting) showWaiting();
+    else if (showsView) showAnimal(route.animal);
     else showResults();
 }
 
@@ -265,7 +342,7 @@ async function load() {
     queue = records;
     herd = copy ? applyRecords(copy, records) : null;
     if (herd) {
-        animals = byId(herd.animals);
+        animals = indexAnimals(herd.animals);
         names = { paddocks: byId(herd.paddocks), breeds: byId(herd.breeds), statuses: byId(herd.statuses) };
     }
     show();

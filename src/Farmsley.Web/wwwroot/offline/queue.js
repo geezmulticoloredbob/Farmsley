@@ -29,10 +29,41 @@ export async function readQueue() {
     return records.sort(inOrder);
 }
 
+export const animalKey = entry => entry.animalOfflineId ?? entry.animalId;
+
+export function indexAnimals(animals) {
+    const index = new Map();
+    for (const animal of animals) {
+        index.set(animal.id, animal);
+        if (animal.offlineId) index.set(animal.offlineId, animal);
+    }
+    return index;
+}
+
+const newAnimalsFirst = records => [
+    ...records.filter(record => record.kind === 'animal'),
+    ...records.filter(record => record.kind !== 'animal'),
+];
+
 export function applyRecords(herd, records) {
-    const animals = new Map(herd.animals.map(animal => [animal.id, { ...animal }]));
-    for (const { kind, entry } of [...records].sort(inOrder)) {
-        const animal = animals.get(entry.animalId);
+    const list = herd.animals.map(animal => ({ ...animal }));
+    const animals = indexAnimals(list);
+    const onFarm = new Set(herd.statuses.filter(status => status.onFarm).map(status => status.id));
+    for (const { kind, entry, savedId } of newAnimalsFirst([...records].sort(inOrder))) {
+        if (kind === 'animal') {
+            if (animals.has(entry.offlineId)) continue;
+            const { date, recordedAt, ...details } = entry;
+            const added = {
+                ...details,
+                id: savedId ?? entry.offlineId,
+                paddockId: onFarm.has(entry.statusId) ? entry.paddockId : null,
+                withholdingUntil: null,
+            };
+            list.push(added);
+            animals.set(added.id, added).set(added.offlineId, added);
+            continue;
+        }
+        const animal = animals.get(animalKey(entry));
         if (!animal) continue;
         if (kind === 'move') {
             animal.paddockId = entry.toPaddockId;
@@ -41,7 +72,7 @@ export function applyRecords(herd, records) {
             if (animal.withholdingUntil == null || until > animal.withholdingUntil) animal.withholdingUntil = until;
         }
     }
-    return { ...herd, animals: [...animals.values()] };
+    return { ...herd, animals: list };
 }
 
 export async function addRecords(kind, title, about, entries) {
@@ -52,7 +83,7 @@ export async function addRecords(kind, title, about, entries) {
             const offlineId = crypto.randomUUID();
             stores[QUEUE].add({
                 offlineId, kind, groupId, groupSize: entries.length, title, about, animalName, savedAt, position,
-                entry: { offlineId, ...entry, ...(kind === 'move' ? { recordedAt: savedAt } : {}) },
+                entry: { offlineId, ...entry, ...(kind === 'treatment' ? {} : { recordedAt: savedAt }) },
             });
         });
     });
@@ -61,11 +92,44 @@ export async function addRecords(kind, title, about, entries) {
 
 export function deleteGroup(groupId) {
     return alone(async () => {
-        const records = (await readQueue()).filter(record => record.groupId === groupId);
+        const queue = await readQueue();
+        const records = queue.filter(record => record.groupId === groupId);
         await transact([QUEUE], 'readwrite', stores => {
-            for (const record of records) stores[QUEUE].delete(record.offlineId);
+            for (const record of [...records, ...dependentsOf(records, queue)]) stores[QUEUE].delete(record.offlineId);
         });
         return records.length;
+    });
+}
+
+export function dependentsOf(records, queue) {
+    const added = new Set(records.filter(record => record.kind === 'animal').map(record => record.offlineId));
+    return queue.filter(record => added.has(record.entry.animalOfflineId));
+}
+
+export function editGroup(groupId, details, changes) {
+    return alone(async () => {
+        const records = (await readQueue()).filter(record => record.groupId === groupId);
+        if (records.length === 0) return 'synced';
+        if (records.some(record => record.unsure)) return 'unsure';
+        await transact([QUEUE], 'readwrite', stores => {
+            for (const { problem, ...record } of records) {
+                stores[QUEUE].put({ ...record, ...details, entry: { ...record.entry, ...changes } });
+            }
+        });
+        return 'saved';
+    });
+}
+
+function changeIfKept(store, record, changes) {
+    const request = store.get(record.offlineId);
+    request.onsuccess = () => {
+        if (request.result && !stopped) store.put({ ...request.result, ...changes });
+    };
+}
+
+function markSending(records) {
+    return transact([QUEUE], 'readwrite', stores => {
+        for (const record of records) changeIfKept(stores[QUEUE], record, { unsure: true });
     });
 }
 
@@ -78,9 +142,9 @@ function settle(records, results) {
             const result = outcomes.get(record.offlineId);
             if (result?.outcome === 'accepted' || result?.outcome === 'duplicate') {
                 stores[QUEUE].delete(record.offlineId);
-                if (result.id != null && !result.message) saved.push(record);
+                if (result.id != null && !result.message) saved.push({ ...record, savedId: result.id });
             } else if (result?.outcome === 'rejected') {
-                stores[QUEUE].put({ ...record, problem: result.message ?? 'Farmsley refused it.' });
+                changeIfKept(stores[QUEUE], record, { unsure: false, problem: result.message ?? 'Farmsley refused it.' });
             }
         }
         const request = stores[COPIES].get(HERD);
@@ -91,7 +155,7 @@ function settle(records, results) {
 }
 
 async function sendQueue() {
-    const waiting = await readQueue();
+    const waiting = newAnimalsFirst(await readQueue());
     if (waiting.length === 0) return null;
 
     const { data: token, problem } = await callFarmsley('/api/offline/token');
@@ -100,10 +164,11 @@ async function sendQueue() {
     for (let start = 0; start < waiting.length; start += MOST_AT_ONCE) {
         const records = waiting.slice(start, start + MOST_AT_ONCE);
         const entriesOf = kind => records.filter(record => record.kind === kind).map(record => record.entry);
+        await markSending(records);
         const { data, problem } = await callFarmsley('/api/offline/sync', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token.token },
-            body: JSON.stringify({ treatments: entriesOf('treatment'), moves: entriesOf('move') }),
+            body: JSON.stringify({ animals: entriesOf('animal'), treatments: entriesOf('treatment'), moves: entriesOf('move') }),
         });
         if (problem) return problem;
         if (!Array.isArray(data?.results)) return 'unavailable';
@@ -149,5 +214,5 @@ export function keepUpdating(run) {
 export function describeQueue(records) {
     const refused = records.filter(record => record.problem).length;
     const waiting = records.length - refused;
-    return [waiting > 0 && `${waiting} waiting to sync`, refused > 0 && `${refused} couldn’t sync`].filter(Boolean).join(', ');
+    return [waiting > 0 && `${waiting} waiting to sync`, refused > 0 && `${refused} ${refused === 1 ? 'needs' : 'need'} attention`].filter(Boolean).join(', ');
 }

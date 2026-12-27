@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Farmsley.Web.Data;
 using Farmsley.Web.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -176,10 +177,211 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
 
         await phone.SetOfflineAsync(false);
 
-        await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("1 couldn’t sync");
+        await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("1 needs attention");
         Assert.Single(await TreatmentsAsync());
         await GoToAsync("#waiting");
         await Assertions.Expect(page.Locator("#view .warning")).ToHaveTextAsync($"{Tag(1)}: That paddock no longer exists.");
+    }
+
+    [Fact]
+    public async Task ANewAnimalAddedOffline_CanBeTreatedAndMoved_AndEverythingSyncs()
+    {
+        await phone.SetOfflineAsync(true);
+        await GoToAsync("#add");
+        await page.FillAsync("[name=tag]", $" {Tag(9)} ");
+        await page.FillAsync("[name=name]", "Newbie");
+        await page.SelectOptionAsync("[name=class]", "Calf");
+        await page.SelectOptionAsync("[name=calfType]", "Steer");
+        await page.FillAsync("[name=birthDate]", "2026-11-01");
+        await page.SelectOptionAsync("[name=dam]", animals[0].ToString());
+        await page.SelectOptionAsync("[name=paddock]", creek.ToString());
+        await page.FillAsync("[name=notes]", "Born early");
+        await SaveAsync();
+        await OpenAnimalAsync(9);
+        await page.ClickAsync("#view >> text=Add treatment");
+        await FillTreatmentAsync("Ivomec");
+        await SaveAsync();
+        await Assertions.Expect(page.Locator("#view .alert")).ToContainTextAsync("Do not send to slaughter");
+        await page.ClickAsync("#view .button >> text=Move");
+        await page.SelectOptionAsync("[name=to]", hill.ToString());
+        await SaveAsync();
+        await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("3 waiting to sync");
+
+        await phone.SetOfflineAsync(false);
+
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+        var saved = Assert.Single(await NewAnimalsAsync());
+        Assert.Equal((Tag(9), "Newbie", AnimalClass.Calf, CalfType.Steer, new DateOnly(2026, 11, 1), animals[0], hill, "Born early"),
+            (saved.TagNumber, saved.Name, saved.Class, saved.CalfType, saved.BirthDate, saved.DamId, saved.CurrentPaddockId, saved.Notes));
+        Assert.Equal("Ivomec", Assert.Single(saved.HealthRecords).Product);
+        Assert.Equal([creek, hill], saved.Movements.OrderBy(m => m.RecordedAt).Select(m => m.ToPaddockId));
+        await Assertions.Expect(page.Locator("#view h1")).ToHaveTextAsync($"{Tag(9)} (Newbie)");
+        await Assertions.Expect(page.Locator("#view .alert")).ToContainTextAsync("Do not send to slaughter");
+    }
+
+    [Fact]
+    public async Task ANewAnimalWithATagThePhoneKnowsIsTaken_IsNotSaved()
+    {
+        await phone.SetOfflineAsync(true);
+        await AddAnimalAsync(9);
+        foreach (var taken in new[] { 1, 9 })
+        {
+            await GoToAsync("#add");
+            await page.FillAsync("[name=tag]", Tag(taken));
+            await page.ClickAsync("form button");
+            await Assertions.Expect(page.Locator("form .alert")).ToHaveTextAsync($"Tag {Tag(taken)} is already in use.");
+            await GoToAsync("#herd");
+        }
+
+        await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("1 waiting to sync");
+    }
+
+    [Fact]
+    public async Task IfTheTagWasTakenMeanwhile_ChangingItFixesTheAnimalAndItsTreatment()
+    {
+        await phone.SetOfflineAsync(true);
+        await AddAnimalAsync(9);
+        await OpenAnimalAsync(9);
+        await page.ClickAsync("#view >> text=Add treatment");
+        await FillTreatmentAsync("Ivomec");
+        await SaveAsync();
+        await using (var db = fixture.CreateContext())
+        {
+            var status = await db.Statuses.FirstAsync(s => s.OnFarm);
+            db.Add(new Animal { TagNumber = Tag(9), StatusId = status.Id });
+            await db.SaveChangesAsync();
+        }
+
+        await phone.SetOfflineAsync(false);
+        await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("2 need attention");
+        await GoToAsync("#waiting");
+        await Assertions.Expect(page.Locator("#view")).ToContainTextAsync($"Tag {Tag(9)} is already in use.");
+        Assert.Empty(await NewAnimalsAsync());
+
+        await page.Locator(".group:has(strong:text-is('New animal'))").GetByRole(AriaRole.Link).ClickAsync();
+        await page.FillAsync("[name=tag]", Tag(10));
+        await SaveChangesAsync();
+
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+        var saved = Assert.Single(await NewAnimalsAsync());
+        Assert.Equal(Tag(10), saved.TagNumber);
+        Assert.Single(saved.HealthRecords);
+    }
+
+    [Fact]
+    public async Task ARefusedMove_CanBeSentToAnotherPaddock()
+    {
+        await phone.SetOfflineAsync(true);
+        await RecordMoveAsync(animals[0], hill);
+        int other;
+        await using (var db = fixture.CreateContext())
+        {
+            await db.Paddocks.Where(p => p.Id == hill).ExecuteDeleteAsync();
+            var paddock = new Paddock { Name = $"River {id}" };
+            db.Add(paddock);
+            await db.SaveChangesAsync();
+            other = paddock.Id;
+        }
+        await phone.SetOfflineAsync(false);
+        await Assertions.Expect(page.Locator("#connection")).ToContainTextAsync("up to date");
+        await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("1 needs attention");
+        await GoToAsync("#waiting");
+        await page.ClickAsync("#view .group a");
+
+        Assert.Equal("", await page.InputValueAsync("[name=to]"));
+        await page.SelectOptionAsync("[name=to]", other.ToString());
+        await SaveChangesAsync();
+
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+        await using var after = fixture.CreateContext();
+        Assert.Equal(other, (await after.Animals.SingleAsync(a => a.Id == animals[0])).CurrentPaddockId);
+    }
+
+    [Fact]
+    public async Task DeletingANewAnimal_AlsoDeletesWhatWasRecordedForIt()
+    {
+        await phone.SetOfflineAsync(true);
+        await AddAnimalAsync(9);
+        await OpenAnimalAsync(9);
+        await page.ClickAsync("#view >> text=Add treatment");
+        await FillTreatmentAsync("Ivomec");
+        await SaveAsync();
+        await RecordTreatmentAsync(animals[0], "Keep");
+        var question = "";
+        page.Dialog += async (_, dialog) =>
+        {
+            question = dialog.Message;
+            await dialog.AcceptAsync();
+        };
+        await GoToAsync("#waiting");
+
+        await page.Locator(".group:has(strong:text-is('New animal'))").GetByRole(AriaRole.Button).ClickAsync();
+
+        await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("1 waiting to sync");
+        Assert.Contains("also deletes 1 entry", question);
+        await phone.SetOfflineAsync(false);
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+        Assert.Empty(await NewAnimalsAsync());
+        Assert.Equal("Keep", Assert.Single(await TreatmentsAsync()).Product);
+    }
+
+    [Fact]
+    public async Task WhenASyncIsCutOff_TheEntryCannotBeEditedUntilFarmsleyHasChecked()
+    {
+        await phone.SetOfflineAsync(true);
+        await AddAnimalAsync(9);
+        await page.RouteAsync(Sync, async route =>
+        {
+            await route.FetchAsync();
+            await route.AbortAsync();
+        });
+        await phone.SetOfflineAsync(false);
+        await EventuallyAsync(async () => (await NewAnimalsAsync()).Count == 1);
+        await Assertions.Expect(page.Locator("#connection")).ToContainTextAsync("No signal");
+        await GoToAsync("#waiting");
+
+        await Assertions.Expect(page.Locator("#view .group")).ToContainTextAsync("may already have this");
+        await Assertions.Expect(page.Locator("#view .group a")).ToHaveCountAsync(0);
+
+        await page.UnrouteAsync(Sync);
+        await page.ClickAsync("text=Sync now");
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+        Assert.Single(await NewAnimalsAsync());
+    }
+
+    [Fact]
+    public async Task IfAnEntrySyncsWhileItIsBeingEdited_ThePhoneSaysTheEditWasNotSaved()
+    {
+        await phone.SetOfflineAsync(true);
+        await RecordTreatmentAsync(animals[0], "Ivomec");
+        await GoToAsync("#waiting");
+        await page.ClickAsync("#view .group a");
+        await page.FillAsync("[name=product]", "Changed");
+        await phone.SetOfflineAsync(false);
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+
+        await page.ClickAsync("form button");
+
+        await Assertions.Expect(page.Locator("form .alert")).ToContainTextAsync("your changes weren’t saved");
+        Assert.Equal("Ivomec", Assert.Single(await TreatmentsAsync()).Product);
+    }
+
+    [Fact]
+    public async Task IfANewAnimalSyncsWhileItsTreatmentIsBeingTyped_TheTreatmentStillGoesToIt()
+    {
+        await phone.SetOfflineAsync(true);
+        await AddAnimalAsync(9);
+        await OpenAnimalAsync(9);
+        await page.ClickAsync("#view >> text=Add treatment");
+        await FillTreatmentAsync("Ivomec");
+        await phone.SetOfflineAsync(false);
+        await Assertions.Expect(page.Locator("#connection")).ToContainTextAsync("up to date");
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+
+        await SaveAsync();
+
+        await EventuallyAsync(async () => (await NewAnimalsAsync()) is [{ HealthRecords.Count: 1 }]);
+        await Assertions.Expect(page.Locator("#view .alert")).ToContainTextAsync("Do not send to slaughter");
     }
 
     [Fact]
@@ -240,7 +442,7 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
         accept = true;
         await page.GotoAsync("/");
         await LogOutAsync(() => warnings.Count == 2);
-        await page.WaitForURLAsync("**/Account/Login**");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/Account/Login"), new() { Timeout = 15_000 });
         await page.GotoAsync("/offline/index.html");
         await Assertions.Expect(page.Locator("#copied")).ToContainTextAsync("no copy of the herd");
         await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
@@ -267,7 +469,7 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
 
         await LogOutAsync(() => asked);
 
-        await page.WaitForURLAsync("**/Account/Login**");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/Account/Login"), new() { Timeout = 15_000 });
     }
 
     [Fact]
@@ -358,6 +560,12 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
     private async Task RecordTreatmentAsync(int animalId, string product)
     {
         await GoToAsync($"#treat-{animalId}");
+        await FillTreatmentAsync(product);
+        await SaveAsync();
+    }
+
+    private async Task FillTreatmentAsync(string product)
+    {
         await page.SelectOptionAsync("[name=type]", "Drench");
         await page.FillAsync("[name=product]", product);
         await page.FillAsync("[name=dose]", "5 mL");
@@ -365,7 +573,27 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
         await page.FillAsync("[name=administeredBy]", "Sam");
         await page.FillAsync("[name=date]", "2026-11-02");
         await page.FillAsync("[name=notes]", "Note");
+    }
+
+    private async Task AddAnimalAsync(int number)
+    {
+        await GoToAsync("#add");
+        await page.FillAsync("[name=tag]", Tag(number));
         await SaveAsync();
+    }
+
+    private async Task OpenAnimalAsync(int number)
+    {
+        await GoToAsync("#herd");
+        await page.FillAsync("#search", Tag(number));
+        await page.ClickAsync("#results a");
+        await Assertions.Expect(page.Locator("#view h1")).ToContainTextAsync(Tag(number));
+    }
+
+    private async Task SaveChangesAsync()
+    {
+        await page.ClickAsync("form button");
+        await Assertions.Expect(page.Locator("#notice")).ToContainTextAsync("Changes saved on this phone");
     }
 
     private async Task RecordMoveAsync(int animalId, int paddockId)
@@ -385,6 +613,13 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
     {
         await using var db = fixture.CreateContext();
         return await db.HealthRecords.Where(h => animals.Contains(h.AnimalId)).ToListAsync();
+    }
+
+    private async Task<List<Animal>> NewAnimalsAsync()
+    {
+        await using var db = fixture.CreateContext();
+        return await db.Animals.Include(a => a.HealthRecords).Include(a => a.Movements)
+            .Where(a => a.TagNumber.StartsWith(id) && a.OfflineId != null).ToListAsync();
     }
 
     private static async Task EventuallyAsync(Func<Task<bool>> check)

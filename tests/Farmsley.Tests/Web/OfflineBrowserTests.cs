@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Farmsley.Web.Data;
 using Farmsley.Web.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -441,7 +442,7 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
         accept = true;
         await page.GotoAsync("/");
         await LogOutAsync(() => warnings.Count == 2);
-        await page.WaitForURLAsync("**/Account/Login**");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/Account/Login"), new() { Timeout = 15_000 });
         await page.GotoAsync("/offline/index.html");
         await Assertions.Expect(page.Locator("#copied")).ToContainTextAsync("no copy of the herd");
         await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
@@ -468,7 +469,7 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
 
         await LogOutAsync(() => asked);
 
-        await page.WaitForURLAsync("**/Account/Login**");
+        await Assertions.Expect(page).ToHaveURLAsync(new Regex("/Account/Login"), new() { Timeout = 15_000 });
     }
 
     [Fact]

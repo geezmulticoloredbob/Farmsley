@@ -33,6 +33,7 @@ public class OfflineHerdTests : IDisposable
                 TagNumber = "K7", Name = "Daisy", Class = AnimalClass.Calf, CalfType = CalfType.Heifer, BreedId = breedId,
                 BirthDate = new DateOnly(2026, 9, 1), StatusId = database.StatusId("Active"), CurrentPaddockId = paddockId,
                 DamId = damId, Notes = "Bottle fed", OfflineId = offlineId,
+                Origin = AnimalOrigin.Purchased, PurchaseDate = new DateOnly(2026, 10, 2),
             });
             db.SaveChanges();
         }
@@ -54,6 +55,8 @@ public class OfflineHerdTests : IDisposable
         Assert.Equal(damId, calf.DamId);
         Assert.Null(calf.SireId);
         Assert.Equal("Bottle fed", calf.Notes);
+        Assert.Equal(("Purchased", new DateOnly(2026, 10, 2)), (calf.Origin, calf.PurchaseDate));
+        Assert.Null(copy.Animals[0].Origin);
         Assert.Null(calf.WithholdingUntil);
         Assert.True(copy.Animals[0].IsPregnant);
         Assert.Null(copy.Animals[0].CalfType);

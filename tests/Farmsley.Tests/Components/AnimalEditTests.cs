@@ -28,6 +28,7 @@ public class AnimalEditTests : ComponentTestBase
         var cut = Render<AnimalEdit>();
 
         cut.Find("input.form-control").Change("C100");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.OwnerBred));
         ClassSelect(cut).Change(nameof(AnimalClass.Calf));
         cut.Find("label:contains('Calf type') + select").Change(nameof(CalfType.Heifer));
         cut.Find("form").Submit();
@@ -44,7 +45,7 @@ public class AnimalEditTests : ComponentTestBase
         int id;
         using (var db = Db())
         {
-            var calf = new Animal { TagNumber = "C1", Class = AnimalClass.Calf, CalfType = CalfType.Steer, StatusId = Database.StatusId("Active") };
+            var calf = new Animal { TagNumber = "C1", Origin = AnimalOrigin.OwnerBred, Class = AnimalClass.Calf, CalfType = CalfType.Steer, StatusId = Database.StatusId("Active") };
             db.Animals.Add(calf);
             db.SaveChanges();
             id = calf.Id;
@@ -64,12 +65,13 @@ public class AnimalEditTests : ComponentTestBase
     {
         using (var db = Db())
         {
-            db.Animals.Add(new Animal { TagNumber = "A1", Class = AnimalClass.Cow, StatusId = Database.StatusId("Active") });
+            db.Animals.Add(new Animal { TagNumber = "A1", Origin = AnimalOrigin.OwnerBred, Class = AnimalClass.Cow, StatusId = Database.StatusId("Active") });
             db.SaveChanges();
         }
         var cut = Render<AnimalEdit>();
 
         cut.Find("input.form-control").Change(" A1 ");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.OwnerBred));
         cut.Find("form").Submit();
 
         Assert.Single(Db().Animals);
@@ -106,6 +108,7 @@ public class AnimalEditTests : ComponentTestBase
         var cut = Render<AnimalEdit>();
 
         cut.Find("input.form-control").Change("A1");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.OwnerBred));
         cut.Find("form").Submit();
 
         using var db = Db();
@@ -129,7 +132,7 @@ public class AnimalEditTests : ComponentTestBase
             var paddock = new Paddock { Name = "North" };
             db.Paddocks.Add(paddock);
             db.SaveChanges();
-            var cow = new Animal { TagNumber = "A1", Class = AnimalClass.Cow, StatusId = Database.StatusId("Active"), CurrentPaddockId = paddock.Id };
+            var cow = new Animal { TagNumber = "A1", Origin = AnimalOrigin.OwnerBred, Class = AnimalClass.Cow, StatusId = Database.StatusId("Active"), CurrentPaddockId = paddock.Id };
             db.Animals.Add(cow);
             db.SaveChanges();
             id = cow.Id;
@@ -162,7 +165,7 @@ public class AnimalEditTests : ComponentTestBase
             var newDam = new Animal { TagNumber = "D2", Class = AnimalClass.Cow, StatusId = active };
             db.Animals.AddRange(oldDam, newDam);
             db.SaveChanges();
-            var calf = new Animal { TagNumber = "C1", Class = AnimalClass.Heifer, StatusId = active, Breed = angus, DamId = oldDam.Id };
+            var calf = new Animal { TagNumber = "C1", Origin = AnimalOrigin.OwnerBred, Class = AnimalClass.Heifer, StatusId = active, Breed = angus, DamId = oldDam.Id };
             db.Animals.Add(calf);
             db.SaveChanges();
             (id, damId, breedId) = (calf.Id, newDam.Id, wagyu.Id);
@@ -184,6 +187,7 @@ public class AnimalEditTests : ComponentTestBase
         var cut = Render<AnimalEdit>();
 
         cut.Find("input.form-control").Change("P1");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.Purchased));
         PurchaseDateInput(cut).Change("2025-03-14");
         cut.Find("form").Submit();
 
@@ -196,6 +200,7 @@ public class AnimalEditTests : ComponentTestBase
         var cut = Render<AnimalEdit>();
 
         cut.Find("input.form-control").Change("B1");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.OwnerBred));
         cut.Find("form").Submit();
 
         Assert.Null(Db().Animals.Single().PurchaseDate);
@@ -209,12 +214,52 @@ public class AnimalEditTests : ComponentTestBase
         var cut = Render<AnimalEdit>();
 
         cut.Find("input.form-control").Change("P1");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.Purchased));
         if (born is not null) cut.Find("label:contains('Birth date') + input").Change(born);
         PurchaseDateInput(cut).Change(purchased);
         cut.Find("form").Submit();
 
         Assert.Empty(Db().Animals);
         Assert.Contains(message, cut.Markup);
+    }
+
+    [Fact]
+    public void Save_WithoutAnOrigin_IsRefused()
+    {
+        var cut = Render<AnimalEdit>();
+
+        cut.Find("input.form-control").Change("A1");
+        cut.Find("form").Submit();
+
+        Assert.Empty(Db().Animals);
+        Assert.Contains("Choose an origin", cut.Markup);
+    }
+
+    [Fact]
+    public void OriginDropdown_OffersPurchasedAndOwnerBred_WithNeitherChosen()
+    {
+        var cut = Render<AnimalEdit>();
+
+        Assert.Equal(["Choose…", "Purchased", "Owner Bred"], OriginSelect(cut).QuerySelectorAll("option").Select(o => o.TextContent));
+        Assert.True(string.IsNullOrEmpty(OriginSelect(cut).GetAttribute("value")));
+    }
+
+    [Fact]
+    public void PurchaseDate_IsOnlyForPurchasedAnimals()
+    {
+        var cut = Render<AnimalEdit>();
+        Assert.DoesNotContain("Purchase date", cut.Markup);
+
+        cut.Find("input.form-control").Change("A1");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.Purchased));
+        PurchaseDateInput(cut).Change("2025-03-14");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.OwnerBred));
+        Assert.DoesNotContain("Purchase date", cut.Markup);
+        cut.Find("form").Submit();
+
+        var saved = Db().Animals.Single();
+        Assert.Equal(AnimalOrigin.OwnerBred, saved.Origin);
+        Assert.Null(saved.PurchaseDate);
     }
 
     [Fact]
@@ -235,6 +280,7 @@ public class AnimalEditTests : ComponentTestBase
         var cut = Render<AnimalEdit>();
 
         cut.Find("input.form-control").Change("H1");
+        OriginSelect(cut).Change(nameof(AnimalOrigin.OwnerBred));
         ClassSelect(cut).Change(nameof(AnimalClass.Heifer));
         cut.Find("#is-pregnant").Change(true);
         cut.Find("form").Submit();
@@ -248,7 +294,7 @@ public class AnimalEditTests : ComponentTestBase
         int id;
         using (var db = Db())
         {
-            var cow = new Animal { TagNumber = "A1", Class = AnimalClass.Cow, IsPregnant = true, StatusId = Database.StatusId("Active") };
+            var cow = new Animal { TagNumber = "A1", Origin = AnimalOrigin.OwnerBred, Class = AnimalClass.Cow, IsPregnant = true, StatusId = Database.StatusId("Active") };
             db.Animals.Add(cow);
             db.SaveChanges();
             id = cow.Id;
@@ -263,6 +309,9 @@ public class AnimalEditTests : ComponentTestBase
 
     private static AngleSharp.Dom.IElement PurchaseDateInput(IRenderedComponent<AnimalEdit> cut) =>
         cut.Find("label:contains('Purchase date') + input");
+
+    private static AngleSharp.Dom.IElement OriginSelect(IRenderedComponent<AnimalEdit> cut) =>
+        cut.Find("label:contains('Origin') + select");
 
     private static AngleSharp.Dom.IElement ClassSelect(IRenderedComponent<AnimalEdit> cut) =>
         cut.Find("label:contains('Class') + select");

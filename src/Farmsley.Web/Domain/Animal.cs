@@ -25,6 +25,8 @@ public class Animal
 
     public DateOnly? BirthDate { get; set; }
 
+    public AnimalOrigin? Origin { get; set; }
+
     /// <summary>When the animal was bought in; null for animals bred on the farm or not recorded.</summary>
     public DateOnly? PurchaseDate { get; set; }
 
@@ -68,6 +70,17 @@ public enum AnimalClass
     Bull,
     Steer,
     Calf
+}
+
+public enum AnimalOrigin
+{
+    Purchased,
+    OwnerBred
+}
+
+public static class AnimalOriginExtensions
+{
+    public static string DisplayName(this AnimalOrigin origin) => origin == AnimalOrigin.OwnerBred ? "Owner Bred" : origin.ToString();
 }
 
 public enum CalfType

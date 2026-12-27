@@ -193,6 +193,8 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
         await page.SelectOptionAsync("[name=class]", "Calf");
         await page.SelectOptionAsync("[name=calfType]", "Steer");
         await page.FillAsync("[name=birthDate]", "2026-11-01");
+        await page.SelectOptionAsync("[name=origin]", "Purchased");
+        await page.FillAsync("[name=purchaseDate]", "2026-11-20");
         await page.SelectOptionAsync("[name=dam]", animals[0].ToString());
         await page.SelectOptionAsync("[name=paddock]", creek.ToString());
         await page.FillAsync("[name=notes]", "Born early");
@@ -213,6 +215,7 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
         var saved = Assert.Single(await NewAnimalsAsync());
         Assert.Equal((Tag(9), "Newbie", AnimalClass.Calf, CalfType.Steer, new DateOnly(2026, 11, 1), animals[0], hill, "Born early"),
             (saved.TagNumber, saved.Name, saved.Class, saved.CalfType, saved.BirthDate, saved.DamId, saved.CurrentPaddockId, saved.Notes));
+        Assert.Equal((AnimalOrigin.Purchased, new DateOnly(2026, 11, 20)), (saved.Origin!.Value, saved.PurchaseDate!.Value));
         Assert.Equal("Ivomec", Assert.Single(saved.HealthRecords).Product);
         Assert.Equal([creek, hill], saved.Movements.OrderBy(m => m.RecordedAt).Select(m => m.ToPaddockId));
         await Assertions.Expect(page.Locator("#view h1")).ToHaveTextAsync($"{Tag(9)} (Newbie)");
@@ -228,12 +231,70 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
         {
             await GoToAsync("#add");
             await page.FillAsync("[name=tag]", Tag(taken));
+            await page.SelectOptionAsync("[name=origin]", "OwnerBred");
             await page.ClickAsync("form button");
             await Assertions.Expect(page.Locator("form .alert")).ToHaveTextAsync($"Tag {Tag(taken)} is already in use.");
             await GoToAsync("#herd");
         }
 
         await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("1 waiting to sync");
+    }
+
+    [Fact]
+    public async Task ANewAnimalWithoutAnOrigin_IsNotSaved_AndPurchaseDateIsOnlyForPurchasedOnes()
+    {
+        await phone.SetOfflineAsync(true);
+        await GoToAsync("#add");
+        await page.FillAsync("[name=tag]", Tag(9));
+        await Assertions.Expect(page.Locator("[name=purchaseDate]")).ToBeHiddenAsync();
+        await page.ClickAsync("form button");
+        Assert.True(await page.EvaluateAsync<bool>("() => document.querySelector('[name=origin]').matches(':invalid')"));
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+
+        await page.SelectOptionAsync("[name=origin]", "Purchased");
+        await page.FillAsync("[name=purchaseDate]", "2999-01-01");
+        await page.SelectOptionAsync("[name=origin]", "OwnerBred");
+        await Assertions.Expect(page.Locator("[name=purchaseDate]")).ToBeHiddenAsync();
+        await SaveAsync();
+        await OpenAnimalAsync(9);
+
+        await Assertions.Expect(page.Locator("#view dl")).ToContainTextAsync("Owner Bred");
+        await Assertions.Expect(page.Locator("#view dl")).Not.ToContainTextAsync("Purchase date");
+    }
+
+    [Fact]
+    public async Task AnAnimalAddedBeforeOriginsExisted_NeedsAttention_AndCanBeFixed()
+    {
+        await phone.SetOfflineAsync(true);
+        await AddAnimalAsync(9);
+        await page.EvaluateAsync("""
+            () => new Promise((resolve, reject) => {
+                const open = indexedDB.open('farmsley');
+                open.onsuccess = () => {
+                    const transaction = open.result.transaction('queue', 'readwrite');
+                    const store = transaction.objectStore('queue');
+                    store.getAll().onsuccess = event => {
+                        const [record] = event.target.result;
+                        delete record.entry.origin;
+                        delete record.entry.purchaseDate;
+                        store.put(record);
+                    };
+                    transaction.oncomplete = () => { open.result.close(); resolve(); };
+                    transaction.onerror = () => reject(transaction.error);
+                };
+            })
+            """);
+
+        await phone.SetOfflineAsync(false);
+        await Assertions.Expect(page.Locator("#waiting")).ToHaveTextAsync("1 needs attention");
+        await GoToAsync("#waiting");
+        await Assertions.Expect(page.Locator("#view .warning")).ToContainTextAsync("It has no origin");
+        await page.ClickAsync("#view .group a");
+        await page.SelectOptionAsync("[name=origin]", "Purchased");
+        await SaveChangesAsync();
+
+        await Assertions.Expect(page.Locator("#waiting")).ToBeHiddenAsync();
+        Assert.Equal(AnimalOrigin.Purchased, Assert.Single(await NewAnimalsAsync()).Origin);
     }
 
     [Fact]
@@ -579,6 +640,7 @@ public class OfflineBrowserTests(OfflineBrowserFixture fixture) : IClassFixture<
     {
         await GoToAsync("#add");
         await page.FillAsync("[name=tag]", Tag(number));
+        await page.SelectOptionAsync("[name=origin]", "OwnerBred");
         await SaveAsync();
     }
 

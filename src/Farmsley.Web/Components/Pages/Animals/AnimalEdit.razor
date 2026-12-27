@@ -81,9 +81,22 @@ else
                 <InputDate class="form-control" @bind-Value="animal.BirthDate" />
             </div>
             <div class="col-sm-4">
-                <label class="form-label">Purchase date (optional)</label>
-                <InputDate class="form-control" @bind-Value="animal.PurchaseDate" />
+                <label class="form-label">Origin</label>
+                <InputSelect class="form-select" @bind-Value="animal.Origin">
+                    <option value="">Choose…</option>
+                    @foreach (var o in Enum.GetValues<AnimalOrigin>())
+                    {
+                        <option value="@o">@o.DisplayName()</option>
+                    }
+                </InputSelect>
             </div>
+            @if (animal.Origin == AnimalOrigin.Purchased)
+            {
+                <div class="col-sm-4">
+                    <label class="form-label">Purchase date (optional)</label>
+                    <InputDate class="form-control" @bind-Value="animal.PurchaseDate" />
+                </div>
+            }
             <div class="col-sm-4">
                 <label class="form-label">Status</label>
                 <InputSelect class="form-select" @bind-Value="animal.StatusId">
@@ -177,6 +190,12 @@ else
         animal!.TagNumber = animal.TagNumber.Trim();
         if (animal.Class != AnimalClass.Calf) animal.CalfType = null;
         if (!animal.CanBePregnant) animal.IsPregnant = false;
+        if (animal.Origin is null)
+        {
+            error = "Choose an origin: Purchased or Owner Bred.";
+            return;
+        }
+        if (animal.Origin != AnimalOrigin.Purchased) animal.PurchaseDate = null;
 
         if (await db.Animals.AnyAsync(a => a.TagNumber == animal.TagNumber && a.Id != animal.Id))
         {

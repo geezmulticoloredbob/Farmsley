@@ -1,4 +1,4 @@
-import { animalForm, countAnimals, editRecordForm, element, localToday, recordForm } from './forms.js';
+import { ORIGINS, animalForm, countAnimals, editRecordForm, element, localToday, recordForm } from './forms.js';
 import { readHerd } from './herd-copy.js';
 import { animalKey, applyRecords, deleteGroup, dependentsOf, describeQueue, indexAnimals, keepUpdating, readQueue, update } from './queue.js';
 
@@ -134,6 +134,8 @@ function showAnimal(animal) {
     if (animal.class === 'Cow' || animal.class === 'Heifer') add('Pregnant', animal.isPregnant ? 'Yes' : 'No');
     add('Breed', names.breeds.get(animal.breedId)?.name);
     add('Born', animal.birthDate && formatDate(animal.birthDate));
+    add('Origin', ORIGINS[animal.origin]);
+    if (animal.purchaseDate) add('Purchase date', formatDate(animal.purchaseDate));
     add('Dam', parent(animal.damId));
     add('Sire', parent(animal.sireId));
     const moving = waiting.some(record => record.kind === 'move');

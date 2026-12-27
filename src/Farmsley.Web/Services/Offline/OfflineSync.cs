@@ -98,6 +98,14 @@ public class OfflineSync(IDbContextFactory<ApplicationDbContext> dbFactory)
             }
             calfType = parsed;
         }
+        if (string.IsNullOrEmpty(entry.Origin)) return Outcome.Reject("It has no origin. Edit it and choose Purchased or Owner Bred.");
+        if (!Enum.TryParse<AnimalOrigin>(entry.Origin, ignoreCase: true, out var origin) || !Enum.IsDefined(origin))
+        {
+            return Outcome.Reject($"\"{entry.Origin}\" isn't an origin.");
+        }
+        var purchaseDate = origin == AnimalOrigin.Purchased ? entry.PurchaseDate : null;
+        if (purchaseDate > entry.Date) return Outcome.Reject("The purchase date is after the day it was recorded.");
+        if (purchaseDate < entry.BirthDate) return Outcome.Reject("The purchase date is before the birth date.");
         if (entry.BirthDate > entry.Date) return Outcome.Reject("The birth date is after the day it was recorded.");
         if (entry.Date > today) return Outcome.Reject("It's dated in the future.");
         if (entry.RecordedAt == default) return Outcome.Reject("It has no time recorded.");
@@ -137,6 +145,8 @@ public class OfflineSync(IDbContextFactory<ApplicationDbContext> dbFactory)
             IsPregnant = entry.IsPregnant && animalClass is AnimalClass.Cow or AnimalClass.Heifer,
             BreedId = entry.BreedId,
             BirthDate = entry.BirthDate,
+            Origin = origin,
+            PurchaseDate = purchaseDate,
             StatusId = status.Id,
             DamId = entry.DamId,
             SireId = entry.SireId,
@@ -306,7 +316,9 @@ public record OfflineNewAnimal(
     int? SireId,
     string? Notes,
     DateOnly Date,
-    DateTime RecordedAt);
+    DateTime RecordedAt,
+    string? Origin,
+    DateOnly? PurchaseDate);
 
 /// <summary>A health record. Give <paramref name="AnimalId"/>, or <paramref name="AnimalOfflineId"/> for an animal added offline.</summary>
 public record OfflineTreatment(

@@ -28,9 +28,9 @@ All screenshots use made-up demo data.
 
 Farmsley can be installed to the home screen, where it opens full screen with its own icon. On iPhone, open the site in Safari, tap **Share**, then **Add to Home Screen**. On Android, open it in Chrome and tap **Install app** (or **Add to Home screen** in the menu).
 
-**With no signal** you can look up the herd: tag, name, class, breed, paddock, status, dam and sire, notes and withholding warnings. Each time Farmsley is opened with signal while logged in, it saves a copy of the herd on the phone. With no signal, opening Farmsley shows that copy and says when it was taken. **Offline herd** in the menu opens it any time. Logging out deletes the copy.
+**With no signal** the installed app can still look up the herd and record treatments, moves and new animals, for one animal or a whole paddock. They wait on the phone and sync when Farmsley is open with signal again. Anything Farmsley can't save, such as a new animal with a tag that's taken, is listed under **Needs attention** to fix or delete. Everything else needs signal.
 
-**Treatments, moves and new animals** can be recorded with no signal too, with treatments and moves for one animal or a whole paddock. They wait on the phone, with a "waiting to sync" banner, and are sent when Farmsley is open with signal. Tap the banner to see, edit or delete them. Anything Farmsley can't save, such as a new animal with a tag that's taken, is listed there under **Needs attention** with the reason. Until they sync they're only on that phone, and logging out deletes them after a warning. Everything else still needs signal.
+See **[docs/offline.md](docs/offline.md)** for setting up a phone, using it with no signal, what to do when something's not right, how it works, and the flight mode test checklist.
 
 ## Running locally
 
@@ -64,7 +64,8 @@ The suite in `tests/Farmsley.Tests` runs against throwaway SQLite databases buil
 - `Data`: migrations apply cleanly and match the model (catches a forgotten migration), data carry-over, account seeding, SQLite journal mode
 - `Web`: the real app in memory: who can reach which pages, lockout, `/healthz`, how it starts on Azure, backups on startup, and a backup restored into a fresh app
 - `Components`: page behaviour in the browser, rendered with bUnit (forms, buttons, dropdowns)
-- `Web/OfflineBrowserTests`: the offline pages in real Chrome with the network switched off, so Google Chrome has to be installed
+- `Web/OfflineBrowserTests`: the offline pages in real Chrome with the network switched off, so Google Chrome has to be installed. They don't cover a real phone: see the [flight mode checklist](docs/offline.md#flight-mode-checklist).
+- `Web/DocsLinkTests`: every link between the README and the docs points at a file and heading that exist
 
 GitHub Actions runs the build and tests on every pull request and push to `main`, and fails if any package (including ones pulled in by others) has a published security advisory.
 
@@ -139,7 +140,7 @@ To restore one, follow [docs/deployment.md](docs/deployment.md#restore-a-backup-
 - `src/Farmsley.Web/wwwroot/offline`, `wwwroot/sw.js`: the offline herd page, in plain JavaScript, and the service worker that shows it when there's no signal
 - `tests/Farmsley.Tests`: automated tests
 - `infra`: Azure resources as Bicep
-- `docs`: the deployment and rollback guide, and screenshots
+- `docs`: the offline guide, the deployment and rollback guide, and screenshots
 - `.github/workflows`: CI and deploy
 
 ## Third-party map pieces

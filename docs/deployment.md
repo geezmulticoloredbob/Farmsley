@@ -44,7 +44,8 @@ exactly as the old version left it.
 3. Restore it with the steps below.
 
 Anything entered after that backup is lost, so check the safety copy (restore step 3) if anyone
-entered data since.
+entered data since. That includes entries synced from phones: a phone deletes its entries once Farmsley
+has them, so it won't send them again. Re-enter them from the safety copy.
 
 ## Restore a backup on the server
 
@@ -83,6 +84,9 @@ The site is down for about 3 minutes.
 
 On startup the app backs up the restored database, so the restore itself is also in the backup list.
 Keep `safety-copy.zip` until you're sure the restore is what you wanted.
+
+Phones update their herd copy the next time Farmsley is opened with signal. Entries still waiting on a
+phone sync as usual after the restore.
 
 ## An infrastructure change broke something
 

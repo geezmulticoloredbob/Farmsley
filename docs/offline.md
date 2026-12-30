@@ -19,7 +19,8 @@ Do this once on each phone, somewhere with signal.
 
 1. **Install the app.** On iPhone, open https://farmsley.azurewebsites.net in Safari, tap **Share**, then
    **Add to Home Screen**. On Android, open it in Chrome and tap **Install app** (or **Add to Home screen** in the menu).
-2. **Open the installed app and log in**, with **Remember me** ticked (it starts ticked). That keeps you logged in for
+2. **Open the installed app and log in** with your password or a passkey, with **Remember me** ticked (it starts
+   ticked). That keeps you logged in for
    14 days.
 3. **Wait for the dashboard to load.** The phone saves its copy of the herd then.
 
@@ -93,8 +94,6 @@ hidden until the next sync, because Farmsley may already have them.
 - **Anyone who can unlock the phone can read the herd copy** until you log out.
 - **A new animal's dam and sire must already be in Farmsley**, not another animal still waiting on the phone.
 - **Animals saved in Farmsley can't be deleted.** When testing, delete test animals on the phone before they sync.
-- **Logging in with a passkey only lasts until the app is closed**, even with Remember me ticked. Log in with your
-  password on phones used offline.
 - **The free server sleeps when nobody uses it.** The first visit can take about 30 seconds. With weak signal, the phone
   shows the Offline herd page if a page hasn't loaded after 45 seconds.
 

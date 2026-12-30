@@ -103,6 +103,7 @@
         if (!string.IsNullOrEmpty(Input.Passkey?.CredentialJson))
         {
             // When performing passkey sign-in, don't perform form validation.
+            PasskeyRememberMe.Request(HttpContext, Input.RememberMe);
             result = await SignInManager.PasskeySignInAsync(Input.Passkey.CredentialJson);
         }
         else

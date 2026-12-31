@@ -101,11 +101,12 @@ Everything in Azure is defined in [`infra/main.bicep`](infra/main.bicep):
 The infrastructure is deployed by hand. Preview the changes, then apply them:
 
 ```powershell
-az deployment group what-if --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=<you@example.com>
-az deployment group create  --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=<you@example.com>
+$me = az ad signed-in-user show --query id -o tsv
+az deployment group what-if --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=<you@example.com> backupReaderId=$me
+az deployment group create  --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=<you@example.com> backupReaderId=$me
 ```
 
-Each deploy replaces all of the web app's settings with the ones in the file, so change settings there rather than in the portal. The first admin's temporary password is a `@secure()` parameter: pass `adminPassword=...` on the **first** deploy only. On later deploys, leave it out and the setting is removed. The account itself stays.
+Each deploy replaces all of the web app's settings with the ones in the file, so change settings there rather than in the portal. The first admin's temporary password is a `@secure()` parameter: pass `adminPassword=...` on the **first** deploy only. On later deploys, leave it out and the setting is removed. The account itself stays. `backupReaderId` gives your own account read access to the backups, which you need because the storage account's keys are switched off.
 
 ### Storage on the server
 

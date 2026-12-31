@@ -22,6 +22,9 @@ param monthlyBudget int = 1
 @description('GitHub repository allowed to deploy, as owner@ownerId/name@repoId.')
 param githubRepo string = 'geezmulticoloredbob@110141844/Farmsley@1432742691'
 
+@description('Your own Entra object ID, so you can list and download backups. Find it with: az ad signed-in-user show --query id -o tsv')
+param backupReaderId string = ''
+
 resource plan 'Microsoft.Web/serverfarms@2024-04-01' = {
   name: '${appName}-plan'
   location: location
@@ -69,6 +72,18 @@ resource app 'Microsoft.Web/sites@2024-04-01' = {
   }
 }
 
+resource noFtpPassword 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2024-04-01' = {
+  parent: app
+  name: 'ftp'
+  properties: { allow: false }
+}
+
+resource noDeployPassword 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2024-04-01' = {
+  parent: app
+  name: 'scm'
+  properties: { allow: false }
+}
+
 output url string = 'https://${app.properties.defaultHostName}'
 
 resource budget 'Microsoft.Consumption/budgets@2023-05-01' = {
@@ -108,6 +123,8 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   properties: {
     minimumTlsVersion: 'TLS1_2'
     allowBlobPublicAccess: false
+    allowSharedKeyAccess: false
+    defaultToOAuthAuthentication: true
     supportsHttpsTrafficOnly: true
   }
 }
@@ -158,6 +175,17 @@ resource appCanWriteBackups 'Microsoft.Authorization/roleAssignments@2022-04-01'
   }
 }
 
+var blobDataReader = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1')
+
+resource youCanReadBackups 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(backupReaderId)) {
+  name: guid(backups.id, backupReaderId, blobDataReader)
+  scope: backups
+  properties: {
+    roleDefinitionId: blobDataReader
+    principalId: backupReaderId
+    principalType: 'User'
+  }
+}
 
 // GitHub Actions signs in as this identity with OIDC: GitHub vouches for the workflow run, so no password
 // or secret is stored anywhere. Only runs from the main branch of the repo are trusted.

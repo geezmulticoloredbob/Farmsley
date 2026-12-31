@@ -14,6 +14,10 @@ live site in December 2026. Run them in PowerShell from the repo folder, signed 
   `farmsleyeicrs4j7s2zn4` every time the app starts (so before every deploy's migrations run) and daily
   at 2am Perth time if the app is awake then. On the Free plan it sleeps when idle, so most backups are
   startup ones. Kept for 30 days.
+- **No passwords or master keys:** the storage account's keys and the web app's FTP and deploy passwords
+  are switched off. Everything signs in with an Azure identity instead: the app with its own, GitHub with
+  OIDC, and you with `az login`. You can list and download backups because the infrastructure deploy gives
+  your account read access to the `backups` container.
 
 ## Is the site OK?
 
@@ -39,7 +43,7 @@ exactly as the old version left it.
 1. Put the old code back (quick fix above) and wait for the deploy job to finish.
 2. Find the backup. It's the `-startup` backup taken when the bad version was deployed:
    ```powershell
-   az storage blob list --account-name farmsleyeicrs4j7s2zn4 --container-name backups --auth-mode key --query "sort_by([], &properties.creationTime)[].{name:name, created:properties.creationTime}" -o table
+   az storage blob list --account-name farmsleyeicrs4j7s2zn4 --container-name backups --auth-mode login --query "sort_by([], &properties.creationTime)[].{name:name, created:properties.creationTime}" -o table
    ```
 3. Restore it with the steps below.
 
@@ -53,7 +57,7 @@ The site is down for about 3 minutes.
 
 1. **Download the backup** (replace the name with the one you want from the list above):
    ```powershell
-   az storage blob download --account-name farmsleyeicrs4j7s2zn4 --container-name backups --auth-mode key --name 2026/12/farmsley-2026-12-16-020000-daily.zip --file backup.zip
+   az storage blob download --account-name farmsleyeicrs4j7s2zn4 --container-name backups --auth-mode login --name 2026/12/farmsley-2026-12-16-020000-daily.zip --file backup.zip
    ```
 2. **Stop the app**, so nothing writes to the database while it's replaced:
    ```powershell
@@ -94,7 +98,8 @@ Revert the Bicep change the same way (the **Revert** button on its PR), then dep
 
 ```powershell
 $email = Read-Host "Admin email"
-az deployment group create --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=$email
+$me = az ad signed-in-user show --query id -o tsv
+az deployment group create --resource-group farmsley-rg --template-file infra/main.bicep --parameters adminEmail=$email backupReaderId=$me
 ```
 
 Deploys only add and update. **Removing a resource from the file does not delete it in Azure.** Delete

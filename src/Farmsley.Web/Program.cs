@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Farmsley.Web;
 using Farmsley.Web.Components;
 using Farmsley.Web.Components.Account;
 using Farmsley.Web.Data;
@@ -78,6 +79,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options =>
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 
+builder.Services.AddTransient<IStartupFilter, SecurityHeaders>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<HerdService>();
 builder.Services.AddScoped<OfflineHerd>();

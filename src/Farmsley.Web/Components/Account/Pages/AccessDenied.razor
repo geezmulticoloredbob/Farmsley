@@ -2,7 +2,34 @@
 
 <PageTitle>Access denied</PageTitle>
 
-<header>
-    <h1 class="text-danger">Access denied</h1>
-    <p class="text-danger">You do not have access to this resource.</p>
-</header>
+@if (needsStrongSignIn)
+{
+    <h1>Admin pages need a passkey or an authenticator app</h1>
+    <p>You logged in with just your password. Admin pages only open when you log in with a passkey or an authenticator app code, so a stolen password alone can't change accounts or settings.</p>
+    <ol>
+        <li>If you haven't yet, <a href="Account/Manage/Passkeys">add a passkey</a> or <a href="Account/Manage/TwoFactorAuthentication">set up an authenticator app</a>.</li>
+        <li>Log out, then log back in with it.</li>
+    </ol>
+}
+else
+{
+    <header>
+        <h1 class="text-danger">Access denied</h1>
+        <p class="text-danger">You do not have access to this resource.</p>
+    </header>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool needsStrongSignIn;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null)
+        {
+            var user = (await AuthState).User;
+            needsStrongSignIn = user.IsInRole(Roles.Admin) && !StrongSignIn.Has(user);
+        }
+    }
+}

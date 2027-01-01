@@ -52,6 +52,8 @@ Accounts listed under `Seed:Users` in configuration are created on startup if th
 
 Five wrong passwords in a row lock an account for 15 minutes. Admins see a **locked** badge on the Users page, and setting a new password there unlocks it straight away.
 
+The admin pages (**Users** and **Settings**) only open when an admin logged in with a passkey or an authenticator app code, so a stolen password alone can't change accounts or settings. An admin who logged in with just a password can still use the farm pages, and the admin pages explain how to set one up. Each admin adds a passkey or authenticator under their account settings, then logs out and back in with it. This applies locally too (passkeys work on `localhost`).
+
 ## Tests
 
 ```sh

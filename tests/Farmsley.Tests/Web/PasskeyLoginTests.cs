@@ -86,6 +86,40 @@ public class PasskeyLoginTests(OfflineBrowserFixture fixture) : IClassFixture<Of
         Assert.Contains(email, await page.ContentAsync());
     }
 
+    [Fact]
+    public async Task Passkey_OpensAdminPages_ForAnAdmin()
+    {
+        await MakeAdminAsync();
+
+        await LogInWithPasskeyAsync(rememberMe: true);
+
+        await page.GotoAsync("/admin/users");
+        Assert.Contains("Add user", await page.ContentAsync());
+    }
+
+    [Fact]
+    public async Task Password_DoesNotOpenAdminPages_ForAnAdminWithAPasskey()
+    {
+        await MakeAdminAsync();
+        await page.GotoAsync("/Account/Login");
+        await page.FillAsync("[name='Input.Email']", email);
+        await page.FillAsync("[name='Input.Password']", FarmsleyAppFactory.Password);
+        await page.ClickAsync("button.btn-primary[type=submit]");
+        await page.WaitForURLAsync($"{fixture.Url}/");
+
+        await page.GotoAsync("/admin/users");
+
+        Assert.Contains("/Account/AccessDenied", page.Url);
+        Assert.Contains("Admin pages need a passkey or an authenticator app", await page.ContentAsync());
+    }
+
+    private async Task MakeAdminAsync()
+    {
+        using var scope = fixture.App.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        Assert.True((await users.AddToRoleAsync((await users.FindByEmailAsync(email))!, Roles.Admin)).Succeeded);
+    }
+
     private async Task LogInWithPasskeyAsync(bool rememberMe)
     {
         await page.GotoAsync("/Account/Login");

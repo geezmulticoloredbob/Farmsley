@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Farmsley.Web.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -62,10 +63,12 @@ public sealed partial class FarmsleyAppFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateBrowser() => CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
+    public HttpClient CreateBrowser(CookieContainer cookies) => CreateDefaultClient(new CookieContainerHandler(cookies));
+
     /// <summary>Logs in through the real login form and returns a client carrying the auth cookie, or the failed response.</summary>
-    public async Task<(HttpClient Client, HttpResponseMessage Response)> LogInAsync(string email, string password)
+    public async Task<(HttpClient Client, HttpResponseMessage Response)> LogInAsync(string email, string password, HttpClient? client = null)
     {
-        var client = CreateBrowser();
+        client ??= CreateBrowser();
         var page = await client.GetStringAsync("/Account/Login");
         var token = AntiforgeryToken().Match(page).Groups[1].Value;
 
@@ -86,33 +89,67 @@ public sealed partial class FarmsleyAppFactory : WebApplicationFactory<Program>
         return client;
     }
 
-    public async Task<HttpClient> LogInAsAdminWithAuthenticatorAsync()
+    public sealed record TwoStepAdmin(string Email, string AuthenticatorKey, IReadOnlyList<string> RecoveryCodes);
+
+    public async Task<TwoStepAdmin> CreateAdminWithAuthenticatorAsync()
     {
         var email = $"admin-{Guid.NewGuid():N}@farmsley.test";
-        string key;
-        using (var scope = Services.CreateScope())
-        {
-            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };
-            Assert.True((await users.CreateAsync(user, Password)).Succeeded);
-            Assert.True((await users.AddToRoleAsync(user, Roles.Admin)).Succeeded);
-            await users.ResetAuthenticatorKeyAsync(user);
-            await users.SetTwoFactorEnabledAsync(user, true);
-            key = (await users.GetAuthenticatorKeyAsync(user))!;
-        }
+        using var scope = Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(user, Password)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(user, Roles.Admin)).Succeeded);
+        await users.ResetAuthenticatorKeyAsync(user);
+        await users.SetTwoFactorEnabledAsync(user, true);
+        var key = (await users.GetAuthenticatorKeyAsync(user))!;
+        var recoveryCodes = (await users.GenerateNewTwoFactorRecoveryCodesAsync(user, 10))!.ToList();
+        return new TwoStepAdmin(email, key, recoveryCodes);
+    }
 
-        var (client, response) = await LogInAsync(email, Password);
-        Assert.StartsWith("/Account/LoginWith2fa", response.Headers.Location!.PathAndQuery);
-        var page = await client.GetStringAsync(response.Headers.Location);
-        var done = await client.PostAsync(response.Headers.Location, new FormUrlEncodedContent(new Dictionary<string, string>
+    public async Task<HttpClient> LogInAsAdminWithAuthenticatorAsync()
+    {
+        var client = CreateBrowser();
+        await LogInWithAuthenticatorAsync(client, await CreateAdminWithAuthenticatorAsync(), rememberMachine: false);
+        return client;
+    }
+
+    public async Task LogInWithAuthenticatorAsync(HttpClient client, TwoStepAdmin admin, bool rememberMachine)
+    {
+        var codePage = await AskedForACodeAsync(client, admin);
+        var page = await client.GetStringAsync(codePage);
+        await FinishTwoStepAsync(client.PostAsync(codePage, new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = AntiforgeryToken().Match(page).Groups[1].Value,
             ["_handler"] = "login-with-2fa",
-            ["Input.TwoFactorCode"] = AuthenticatorCode(key),
-        }));
+            ["Input.TwoFactorCode"] = AuthenticatorCode(admin.AuthenticatorKey),
+            ["Input.RememberMachine"] = rememberMachine ? "true" : "false",
+        })));
+    }
+
+    public async Task LogInWithRecoveryCodeAsync(HttpClient client, TwoStepAdmin admin)
+    {
+        await AskedForACodeAsync(client, admin);
+        var page = await client.GetStringAsync("/Account/LoginWithRecoveryCode");
+        await FinishTwoStepAsync(client.PostAsync("/Account/LoginWithRecoveryCode", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = AntiforgeryToken().Match(page).Groups[1].Value,
+            ["_handler"] = "login-with-recovery-code",
+            ["Input.RecoveryCode"] = admin.RecoveryCodes[0],
+        })));
+    }
+
+    private async Task<Uri> AskedForACodeAsync(HttpClient client, TwoStepAdmin admin)
+    {
+        var (_, response) = await LogInAsync(admin.Email, Password, client);
+        Assert.Contains("/Account/LoginWith2fa", response.Headers.Location!.OriginalString);
+        return response.Headers.Location;
+    }
+
+    private static async Task FinishTwoStepAsync(Task<HttpResponseMessage> posting)
+    {
+        var done = await posting;
         Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
-        Assert.DoesNotContain("LoginWith2fa", done.Headers.Location!.OriginalString);
-        return client;
+        Assert.DoesNotContain("LoginWith", done.Headers.Location!.OriginalString);
     }
 
     private static string AuthenticatorCode(string base32Key)

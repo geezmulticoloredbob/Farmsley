@@ -22,7 +22,7 @@ All screenshots use made-up demo data.
 - **Paddocks & movements**: a satellite farm map where each paddock's boundary is drawn and its area worked out, paddock list with headcount and stocking rate, single or bulk moves with full movement history
 - **Health & treatments**: vaccinations, drenches, treatments and vet visits for one animal or a whole paddock, with meat withholding periods tracked on the dashboard
 - **Admin settings**: choose which cards and lists the dashboard shows and in what order; manage the breeds and statuses lists; on-farm statuses decide which animals count in the dashboard, paddock head counts and health lists
-- **Invite-only accounts**: admins add people, choose who else is an admin, and reset passwords from the Users page
+- **Invite-only accounts**: admins add people, choose who else is an admin, and reset passwords from the Users page. Admin pages need a passkey or authenticator app sign-in
 
 ## On a phone
 
@@ -53,6 +53,10 @@ Accounts listed under `Seed:Users` in configuration are created on startup if th
 Five wrong passwords in a row lock an account for 15 minutes. Admins see a **locked** badge on the Users page, and setting a new password there unlocks it straight away.
 
 The admin pages (**Users** and **Settings**) only open when an admin logged in with a passkey or an authenticator app code, so a stolen password alone can't change accounts or settings. An admin who logged in with just a password can still use the farm pages, and the admin pages explain how to set one up. Each admin adds a passkey or authenticator under their account settings, then logs out and back in with it. This applies locally too (passkeys work on `localhost`).
+
+- **Remember this machine:** ticking it on the authenticator code screen means later logins on that device skip the code, so they count as password-only and the admin pages stay closed there. Log in with a passkey instead, or leave it unticked.
+- **Keep your recovery codes safe, away from your phone.** Once an authenticator app is set up, logging in with a password also asks for a code. If you lose your phone, choose **log in with a recovery code** on the code screen. It opens the admin pages too. Then set up the authenticator again and add a new passkey under your account settings.
+- **If you lose your passkey, authenticator and recovery codes all at once**, you can't log in, and another admin can't fix it from the Users page: a new password still asks for a code. Getting back in means editing the database on the server by hand, so keep the recovery codes somewhere safe.
 
 ## Tests
 

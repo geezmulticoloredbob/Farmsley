@@ -22,6 +22,40 @@ public class StrongSignInTests
         }
     }
 
+    [Fact]
+    public async Task AdminWithARecoveryCode_CanOpenAdminPages()
+    {
+        await using var app = new FarmsleyAppFactory();
+        var admin = await app.CreateAdminWithAuthenticatorAsync();
+        var client = app.CreateBrowser();
+
+        await app.LogInWithRecoveryCodeAsync(client, admin);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/admin/users")).StatusCode);
+    }
+
+    [Fact]
+    public async Task RememberedMachine_SkipsTheCode_ButThenAdminPagesStayClosed()
+    {
+        await using var app = new FarmsleyAppFactory();
+        var admin = await app.CreateAdminWithAuthenticatorAsync();
+        var cookies = new CookieContainer();
+        var client = app.CreateBrowser(cookies);
+        await app.LogInWithAuthenticatorAsync(client, admin, rememberMachine: true);
+        foreach (var cookie in cookies.GetAllCookies().Where(c => c.Name == ".AspNetCore.Identity.Application"))
+        {
+            cookie.Expired = true;
+        }
+
+        var (_, again) = await app.LogInAsync(admin.Email, FarmsleyAppFactory.Password, client);
+
+        Assert.Equal(HttpStatusCode.Redirect, again.StatusCode);
+        Assert.DoesNotContain("LoginWith2fa", again.Headers.Location!.OriginalString);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/animals")).StatusCode);
+        var adminPage = await client.GetAsync("/admin/users");
+        Assert.StartsWith("/Account/AccessDenied", adminPage.Headers.Location!.PathAndQuery);
+    }
+
     [Theory]
     [InlineData("passkey", true)]
     [InlineData("mfa", true)]
